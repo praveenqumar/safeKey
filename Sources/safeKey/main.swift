@@ -35,7 +35,7 @@ let step = parsedCommand.map { nextStepOrStorageError(for: $0, in: vault) } ?? .
 
 switch step {
 case .exit(let code, let standardOutput, let standardError):
-    standardOutput.forEach { print($0) }
+    for line in standardOutput { print(line) }
     standardError.forEach(writeToStandardError)
     exit(code)
 case .exec(let run):

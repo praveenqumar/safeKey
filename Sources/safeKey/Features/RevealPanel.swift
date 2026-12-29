@@ -37,7 +37,9 @@ struct RevealPanel: View {
                             text: PanelCopy.Reveal.hidesIn(seconds: Int(max(hidesAt.timeIntervalSince(timeline.date), 0).rounded(.up)))
                         )
                     }
-                    DialogButtons(secondaryTitle: PanelCopy.Reveal.copy, primaryTitle: PanelCopy.Reveal.done, secondaryAction: copyThenClearClipboardLater, primaryAction: finishReveal)
+                    DialogButtons(
+                        secondaryTitle: PanelCopy.Reveal.copy, primaryTitle: PanelCopy.Reveal.done,
+                        secondaryAction: copyThenClearClipboardLater, primaryAction: finishReveal)
                 }
                 .transition(.opacity)
             } else {

@@ -31,10 +31,11 @@ func presentPanel<Content: View>(_ content: Content, hiddenFromScreenCapture: Bo
     panel.hidesOnDeactivate = false
     panel.isMovableByWindowBackground = true
     if let screenFrame = NSScreen.main?.visibleFrame {
-        panel.setFrameOrigin(NSPoint(
-            x: screenFrame.midX - transparentCanvasSize.width / 2,
-            y: screenFrame.maxY - transparentCanvasSize.height - screenFrame.height * 0.14 + spaceAboveDialogInCanvas
-        ))
+        panel.setFrameOrigin(
+            NSPoint(
+                x: screenFrame.midX - transparentCanvasSize.width / 2,
+                y: screenFrame.maxY - transparentCanvasSize.height - screenFrame.height * 0.14 + spaceAboveDialogInCanvas
+            ))
     }
     visiblePanel = panel
     hidePanelFromScreenCapture(hiddenFromScreenCapture)

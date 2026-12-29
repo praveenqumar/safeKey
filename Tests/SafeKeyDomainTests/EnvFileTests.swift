@@ -3,7 +3,8 @@ import Testing
 
 @Test func envFileKeepsPlainValuesAndFindsReferences() {
     let request = RunRequest(
-        envFileText: "# note\nexport A=safekey://sentry/prod\nB = \"two words\"\nC=safekey://bad name/x\n\nD=a=b\nE=safekey://aws/team/prod",
+        envFileText:
+            "# note\nexport A=safekey://sentry/prod\nB = \"two words\"\nC=safekey://bad name/x\n\nD=a=b\nE=safekey://aws/team/prod",
         command: ["true"]
     )
     #expect(request.entries.map(\.variable) == ["A", "B", "C", "D", "E"])
@@ -24,17 +25,23 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
         "HOME": "/attacker", "PATH": "/bin", "LC_ALL": "C", "NODE_OPTIONS": "x", "npm_config_node_options": "x",
         "GIT_CONFIG_COUNT": "1", "AWS_PROFILE": "p", "B": "old", "SHELL": "/attacker/sh",
     ]
-    #expect(request.inheritedVariablesRemoved(from: inherited) == ["AWS_PROFILE", "B", "GIT_CONFIG_COUNT", "HOME", "NODE_OPTIONS", "SHELL", "npm_config_node_options"])
-    #expect(request.environment(inherited: inherited, fromUserRecord: ["HOME": "/Users/real", "SHELL": "/bin/zsh"], resolvedWith: [sentryProd: "real"])
-        == ["HOME": "/Users/real", "SHELL": "/bin/zsh", "PATH": "/bin", "LC_ALL": "C", "A": "real", "B": "plain"])
+    #expect(
+        request.inheritedVariablesRemoved(from: inherited) == [
+            "AWS_PROFILE", "B", "GIT_CONFIG_COUNT", "HOME", "NODE_OPTIONS", "SHELL", "npm_config_node_options",
+        ])
+    #expect(
+        request.environment(
+            inherited: inherited, fromUserRecord: ["HOME": "/Users/real", "SHELL": "/bin/zsh"], resolvedWith: [sentryProd: "real"])
+            == ["HOME": "/Users/real", "SHELL": "/bin/zsh", "PATH": "/bin", "LC_ALL": "C", "A": "real", "B": "plain"])
 }
 
 @Test func withoutReferencesEveryInheritedVariableIsKept() {
     let request = RunRequest(envFileText: "PORT=1", command: ["true"])
     let inherited = ["NODE_OPTIONS": "--require x", "HOME": "/h"]
     #expect(request.inheritedVariablesRemoved(from: inherited).isEmpty)
-    #expect(request.environment(inherited: inherited, fromUserRecord: ["HOME": "/Users/real"], resolvedWith: [:])
-        == ["NODE_OPTIONS": "--require x", "HOME": "/h", "PORT": "1"])
+    #expect(
+        request.environment(inherited: inherited, fromUserRecord: ["HOME": "/Users/real"], resolvedWith: [:])
+            == ["NODE_OPTIONS": "--require x", "HOME": "/h", "PORT": "1"])
 }
 
 @Test func commandDisplayKeepsArgumentBoundariesAndEveryNonPrintableCharacterVisible() {
@@ -59,9 +66,12 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
     let separators = RunRequest(envFileText: "A=safekey://sentry/prod", command: ["sh", "-c", String(repeating: "\u{2028}", count: 390)])
     #expect(problem(in: separators, executablePath: "/bin/sh") != nil)
     for searchPath in ["/bin:.", "/bin::/usr/bin", "bin", ""] {
-        #expect(problem(in: RunRequest(envFileText: "A=safekey://sentry/prod", command: ["true"]), searchPath: searchPath) == .searchPathHasARelativeEntry)
+        #expect(
+            problem(in: RunRequest(envFileText: "A=safekey://sentry/prod", command: ["true"]), searchPath: searchPath)
+                == .searchPathHasARelativeEntry)
     }
-    #expect(problem(in: RunRequest(envFileText: "PORT=1", command: ["sh", "-c", String(repeating: "x", count: 500)]), searchPath: ".") == nil)
+    #expect(
+        problem(in: RunRequest(envFileText: "PORT=1", command: ["sh", "-c", String(repeating: "x", count: 500)]), searchPath: ".") == nil)
 }
 
 @Test func envFileEdgeCases() {
@@ -76,8 +86,11 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
 }
 
 @Test func referencesMustNotComeWithVariablesThatRedirectTheCommand() {
-    for variable in ["PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONSTARTUP", "RUBYOPT", "GIT_SSH_COMMAND", "SSL_CERT_FILE",
-        "npm_config_node_options", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "AWS_CONFIG_FILE", "PAGER", "LESSOPEN", "GIT_ASKPASS", "JAVA_OPTS", "MAVEN_OPTS", "SHELL", "USER", "LOGNAME",
+    for variable in [
+        "PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONSTARTUP", "RUBYOPT", "GIT_SSH_COMMAND",
+        "SSL_CERT_FILE",
+        "npm_config_node_options", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "AWS_CONFIG_FILE", "PAGER",
+        "LESSOPEN", "GIT_ASKPASS", "JAVA_OPTS", "MAVEN_OPTS", "SHELL", "USER", "LOGNAME",
     ] {
         let request = RunRequest(envFileText: "\(variable)=x\nKEY=safekey://sentry/prod", command: ["true"])
         #expect(EnvironmentEntry.canRedirectTheCommand(variable: variable))

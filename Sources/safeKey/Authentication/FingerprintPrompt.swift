@@ -68,7 +68,8 @@ func confirmWithFingerprint(reason: String, retriesAfterASystemCancel: Int = 1, 
     let fingerprintContext = LAContext()
     FingerprintPrompt.shared.requestToStartWhenTheSensorIsOnScreen = {
         DispatchQueue.main.asyncAfter(deadline: .now() + secondsForTheSensorViewToAttachToItsContext) {
-            fingerprintContext.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { confirmed, evaluationError in
+            fingerprintContext.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) {
+                confirmed, evaluationError in
                 DispatchQueue.main.async {
                     let aNewerPromptReplacedThisOne = FingerprintPrompt.shared.contextWaitingForFinger !== fingerprintContext
                     guard !aNewerPromptReplacedThisOne else { return }
@@ -78,9 +79,10 @@ func confirmWithFingerprint(reason: String, retriesAfterASystemCancel: Int = 1, 
                         return
                     }
                     if let evaluationError {
-                        writeToStandardError(OutputLine.touchIDError(
-                            code: (evaluationError as NSError).code, description: evaluationError.localizedDescription
-                        ))
+                        writeToStandardError(
+                            OutputLine.touchIDError(
+                                code: (evaluationError as NSError).code, description: evaluationError.localizedDescription
+                            ))
                     }
                     FingerprintPrompt.shared.contextWaitingForFinger = nil
                     whenDone(confirmed ? fingerprintContext : nil)

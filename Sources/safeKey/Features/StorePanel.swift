@@ -50,7 +50,8 @@ struct StorePanel: View {
                     setKeyVisible(!keyIsVisible)
                     keyFieldHasFocus = true
                 } label: {
-                    Image(systemName: keyIsVisible ? SymbolName.eyeSlash : SymbolName.eye).font(.system(size: 14)).foregroundStyle(Palette.fieldIcon)
+                    Image(systemName: keyIsVisible ? SymbolName.eyeSlash : SymbolName.eye).font(.system(size: 14)).foregroundStyle(
+                        Palette.fieldIcon)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(keyIsVisible ? PanelCopy.Store.hideKey : PanelCopy.Store.showKey)

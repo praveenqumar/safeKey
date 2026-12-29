@@ -9,7 +9,7 @@ BIN_FOLDER ?= $(HOME)/.local/bin
 APP = build/safeKey.app
 FILL_IDS = sed -e 's/TEAM_ID/$(TEAM_ID)/g' -e 's/BUNDLE_ID/$(BUNDLE_ID)/g'
 
-.PHONY: app test verify install clean
+.PHONY: app test lint verify install clean
 
 app:
 	@test -n "$(TEAM_ID)" -a -n "$(BUNDLE_ID)" || { echo "set TEAM_ID and BUNDLE_ID, on the command line or in Signing/local.mk"; exit 1; }
@@ -26,6 +26,10 @@ app:
 
 test: app
 	swift test
+
+lint:
+	swift format lint --strict --recursive Sources Tests Package.swift
+	@! grep -rnE '^[[:space:]]*(//|/\*)' Sources Tests || { echo "comments are not allowed in Sources and Tests"; exit 1; }
 
 verify: app
 	Signing/verify.sh $(APP)/Contents/MacOS/safeKey

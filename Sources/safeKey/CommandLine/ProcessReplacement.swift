@@ -2,7 +2,9 @@ import Foundation
 import SafeKeyDomain
 
 func variablesFromTheUserRecord() -> [String: String] {
-    guard let record = getpwuid(getuid())?.pointee else { return ["HOME": NSHomeDirectory(), "USER": NSUserName(), "LOGNAME": NSUserName()] }
+    guard let record = getpwuid(getuid())?.pointee else {
+        return ["HOME": NSHomeDirectory(), "USER": NSUserName(), "LOGNAME": NSUserName()]
+    }
     let name = String(cString: record.pw_name)
     return ["HOME": String(cString: record.pw_dir), "USER": name, "LOGNAME": name, "SHELL": String(cString: record.pw_shell)]
 }

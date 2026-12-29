@@ -6,14 +6,14 @@ import Security
 public struct Vault {
     public init() {}
 
-    static func accessGroupOfThisProgram() -> String? {
+    static func firstKeychainAccessGroupOfThisProgram() -> String? {
         guard let thisProgram = SecTaskCreateFromSelf(nil) else { return nil }
         let groups = SecTaskCopyValueForEntitlement(thisProgram, "keychain-access-groups" as CFString, nil) as? [String]
         return groups?.first
     }
 
     func query(for name: SecretName?) throws -> [String: Any] {
-        guard let accessGroup = Vault.accessGroupOfThisProgram() else { throw VaultError.notEntitled }
+        guard let accessGroup = Vault.firstKeychainAccessGroupOfThisProgram() else { throw VaultError.notEntitled }
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecUseDataProtectionKeychain as String: true,
@@ -50,10 +50,12 @@ public struct Vault {
 
     func accessOnlyWithACurrentFingerprint() throws -> SecAccessControl {
         var creationError: Unmanaged<CFError>?
-        guard let access = SecAccessControlCreateWithFlags(
-            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, &creationError
-        ) else {
-            let reason = creationError.map { OSStatus(CFErrorGetCode($0.takeRetainedValue())) } ?? errSecParam
+        guard
+            let access = SecAccessControlCreateWithFlags(
+                nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, &creationError
+            )
+        else {
+            let reason = creationError.map { OSStatus(truncatingIfNeeded: CFErrorGetCode($0.takeRetainedValue())) } ?? errSecParam
             throw VaultError.keychain(reason)
         }
         return access
@@ -110,7 +112,7 @@ public struct Vault {
         guard status == errSecSuccess, let items = found as? [[String: Any]] else { throw VaultError(status: status) }
         return items.compactMap { item in
             guard let service = item[kSecAttrService as String] as? String,
-                  let account = item[kSecAttrAccount as String] as? String
+                let account = item[kSecAttrAccount as String] as? String
             else { return nil }
             return SecretName(service: service, account: account)
         }.sorted()

@@ -61,7 +61,9 @@ public struct RunRequest {
         if references.count > RunRequest.mostReferencesThePanelShows {
             return .tooManyReferencesToShow(count: references.count, limit: RunRequest.mostReferencesThePanelShows)
         }
-        let everySearchPathEntryIsAbsolute = searchPath.split(separator: ":", omittingEmptySubsequences: false).allSatisfy { $0.hasPrefix("/") }
+        let everySearchPathEntryIsAbsolute = searchPath.split(separator: ":", omittingEmptySubsequences: false).allSatisfy {
+            $0.hasPrefix("/")
+        }
         if !everySearchPathEntryIsAbsolute { return .searchPathHasARelativeEntry }
         let shownCharacters = commandForDisplay(executablePath: executablePath).count
         if shownCharacters > RunRequest.mostCharactersOfCommandThePanelShows {

@@ -17,7 +17,7 @@ struct ListPanel: View {
                     return
                 }
                 do {
-                    try vault.names(unlockedBy: authenticatedContext).forEach { print(OutputLine.listed($0)) }
+                    for name in try vault.names(unlockedBy: authenticatedContext) { print(OutputLine.listed(name)) }
                     closeDialogThenExit(0)
                 } catch {
                     writeToStandardError(OutputLine.storageError(error))

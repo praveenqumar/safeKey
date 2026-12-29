@@ -1,7 +1,8 @@
 import SafeKeyDomain
-@testable import SafeKeySecurity
 import Security
 import Testing
+
+@testable import SafeKeySecurity
 
 @Test func aProcessWithoutTheEntitlementGetsANamedErrorAndNotAnEmptyVault() {
     let name = SecretName(service: "sentry", account: "prod")!

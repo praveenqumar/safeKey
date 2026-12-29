@@ -32,6 +32,7 @@ safeKey opens a panel on the user's screen. The user types or pastes the secret 
 | `cancelled` | 1 | The user closed the panel | Stop. Ask the user how to continue. Open the panel again only when they say so |
 | `usage: …` | 2 | Bad name or option | Correct the command |
 | `storage error: …` (stderr) | – | The storage refused | Report the line to the user |
+| `storage error: this build has no Keychain entitlement …` | 2 | The binary is not the signed app | Tell the user to run `make install` in the safeKey repository |
 
 ## Use a stored secret
 
@@ -54,6 +55,7 @@ safeKey run -- sentry-cli releases list
 | `no item for service=… account=…` | 1 | Store that item first |
 | `cannot read env file: …` | 2 | Wrong path |
 | `env file error: …` | 2 | A variable name has characters other than letters, digits and `_`, a `safekey://` value is malformed, a variable is set twice, or the file sets a variable that can redirect the command (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`, `DYLD_*`, `GIT_CONFIG*`, `npm_config_*`, `*_OPTIONS`, `*_OPTS`, pagers, askpass helpers and similar). Correct the file |
+| `env file error: the file has N safekey:// references and the panel shows 8` | 2 | Split the env file, and run the command once for each part only if the user agrees |
 | `environment error: …` | 2 | `PATH` has an empty or relative entry. Start safeKey with absolute folders in `PATH` |
 | `command error: …` | 2 | The command is too long for the panel to show in full. Put it in a script file |
 | `removed N inherited variables. Kept: …` (stderr) | – | With references, the command gets only `PATH`, `TERM`, `TMPDIR`, `LANG`, `LC_*`, `TZ`, `SSH_AUTH_SOCK` from the caller, and `HOME`, `USER`, `LOGNAME`, `SHELL` from the user record. Put every other variable that the command needs, for example `AWS_PROFILE` or `NVM_DIR`, in the env file |
@@ -82,6 +84,7 @@ State these limits when the user asks how safe it is:
 - The protection from other programs holds on a Mac that does not hold the signing key of the safeKey team. On a developer Mac of that team, a program can sign itself as safeKey, delete items with no touch, and read them after one touch on its own prompt.
 - `safeKey has` needs no touch. A program can test a name that it guesses.
 - After `safeKey run`, the value is in the environment of the command and of its children. Other programs of the user can read it there while they run.
+- The Run panel shows every key row. The plain values are in a box of three rows that scrolls, each cut at 40 characters. The user can approve a run without reading all of them.
 - The user approves the command line and the names in the env file, not the content of a script that the command reads. `safeKey run -- sh deploy.sh` shows the name `deploy.sh` only.
 - `PATH` comes from the caller. The panel shows the resolved path of the command, but a program that the command starts later is found through that `PATH`.
 - Copy in `safeKey show` puts the value on the clipboard for 20 seconds.
