@@ -66,8 +66,8 @@ enum PanelCopy {
         static func reference(_ reference: SecretReference) -> String { "\(reference.variable) ← \(displayName(reference.secret))" }
         static func plainEntry(_ entry: EnvironmentEntry) -> String {
             let limit = RunRequest.mostCharactersOfAPlainValueThePanelShows
-            let shownValue = entry.value.count > limit ? String(entry.value.prefix(limit)) + "…" : entry.value
-            return "\(entry.variable) = \(RunRequest.textForDisplay(shownValue))"
+            let valueWasCut = entry.value.count > limit
+            return "\(entry.variable) = \(RunRequest.textForDisplay(String(entry.value.prefix(limit))))\(valueWasCut ? "…" : "")"
         }
         static func touchIDReason(command: String) -> String { "give keys to \(command)" }
     }

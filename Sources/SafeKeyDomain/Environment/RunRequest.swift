@@ -4,6 +4,7 @@ public struct SecretReference: Equatable {
 }
 
 public enum RunRequestProblem: Equatable {
+    case invalidVariableNames([String])
     case malformedReferences(variables: [String])
     case variablesThatCanRedirectTheCommand([String])
     case variablesSetTwice([String])
@@ -47,6 +48,8 @@ public struct RunRequest {
     }
 
     public func problem(executablePath: String, searchPath: String) -> RunRequestProblem? {
+        let invalidNames = entries.filter { !$0.hasAValidVariableName }.map(\.variable)
+        if !invalidNames.isEmpty { return .invalidVariableNames(invalidNames) }
         let malformed = entries.filter { $0.looksLikeAReference && $0.referencedSecret == nil }.map(\.variable)
         if !malformed.isEmpty { return .malformedReferences(variables: malformed) }
         guard !references.isEmpty else { return nil }

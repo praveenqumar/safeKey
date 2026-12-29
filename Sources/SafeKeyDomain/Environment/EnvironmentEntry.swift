@@ -4,7 +4,7 @@ public struct EnvironmentEntry: Equatable {
 
     static let referencePrefix = "safekey://"
     static let variablesThatRedirectACommand: Set<String> = [
-        "PATH", "HOME", "BASH_ENV", "ENV", "IFS", "PROMPT_COMMAND", "ZDOTDIR", "XDG_CONFIG_HOME", "CURL_HOME",
+        "PATH", "HOME", "SHELL", "USER", "LOGNAME", "BASH_ENV", "ENV", "IFS", "PROMPT_COMMAND", "ZDOTDIR", "XDG_CONFIG_HOME", "CURL_HOME",
         "PYTHONSTARTUP", "PYTHONPATH", "PYTHONHOME", "NODE_PATH", "RUBYOPT", "RUBYLIB", "PERL5OPT", "PERL5LIB",
         "GIT_SSH", "GIT_SSH_COMMAND", "GIT_EXEC_PATH", "GIT_ASKPASS", "SSH_ASKPASS", "AWS_CONFIG_FILE",
         "PAGER", "LESSOPEN", "LESSCLOSE", "EDITOR", "VISUAL",
@@ -16,6 +16,13 @@ public struct EnvironmentEntry: Equatable {
     public init(variable: String, value: String) {
         self.variable = variable
         self.value = value
+    }
+
+    public static let mostCharactersInAVariableName = 128
+
+    public var hasAValidVariableName: Bool {
+        variable.count <= EnvironmentEntry.mostCharactersInAVariableName
+            && variable.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil
     }
 
     public var looksLikeAReference: Bool { value.hasPrefix(EnvironmentEntry.referencePrefix) }

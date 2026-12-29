@@ -77,7 +77,7 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
 
 @Test func referencesMustNotComeWithVariablesThatRedirectTheCommand() {
     for variable in ["PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONSTARTUP", "RUBYOPT", "GIT_SSH_COMMAND", "SSL_CERT_FILE",
-        "npm_config_node_options", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "AWS_CONFIG_FILE", "PAGER", "LESSOPEN", "GIT_ASKPASS", "JAVA_OPTS", "MAVEN_OPTS",
+        "npm_config_node_options", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "AWS_CONFIG_FILE", "PAGER", "LESSOPEN", "GIT_ASKPASS", "JAVA_OPTS", "MAVEN_OPTS", "SHELL", "USER", "LOGNAME",
     ] {
         let request = RunRequest(envFileText: "\(variable)=x\nKEY=safekey://sentry/prod", command: ["true"])
         #expect(EnvironmentEntry.canRedirectTheCommand(variable: variable))
@@ -97,4 +97,14 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
     #expect(problem(in: RunRequest(envFileText: nineReferences, command: ["true"])) == .tooManyReferencesToShow(count: 9, limit: 8))
     let request = RunRequest(envFileText: "PORT=1\nK=safekey://sentry/prod\nHOST=h", command: ["true"])
     #expect(request.plainEntries.map(\.variable) == ["PORT", "HOST"])
+}
+
+@Test func variableNamesAreLettersDigitsAndUnderscoreWithALengthLimit() {
+    let spaced = "A" + String(repeating: " ", count: 3000) + "B"
+    for name in [spaced, "KEY ← sentry / dev", "A\u{202E}B", "1A", "A-B", String(repeating: "A", count: 129)] {
+        let request = RunRequest(envFileText: "\(name)=safekey://sentry/prod", command: ["true"])
+        #expect(problem(in: request) == .invalidVariableNames([name]))
+    }
+    #expect(problem(in: RunRequest(envFileText: "bad name=1", command: ["true"])) == .invalidVariableNames(["bad name"]))
+    #expect(problem(in: RunRequest(envFileText: "_Ok_1=safekey://sentry/prod", command: ["true"])) == nil)
 }

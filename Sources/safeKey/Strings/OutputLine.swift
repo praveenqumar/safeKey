@@ -24,6 +24,10 @@ enum OutputLine {
 
     static func runRequestProblem(_ problem: RunRequestProblem) -> String {
         switch problem {
+        case .invalidVariableNames(let names):
+            let shownNames = names.map { RunRequest.textForDisplay(String($0.prefix(40))) }.joined(separator: ", ")
+            return "env file error: a variable name must be letters, digits and _ only, at most "
+                + "\(EnvironmentEntry.mostCharactersInAVariableName) characters: \(shownNames)"
         case .malformedReferences(let variables):
             return "env file error: not a valid safekey://service/account reference in \(variables.joined(separator: ", "))"
         case .variablesThatCanRedirectTheCommand(let variables):
