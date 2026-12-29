@@ -1,0 +1,42 @@
+import SafeKeyDomain
+
+enum OutputLine {
+    static let cancelled = "cancelled"
+    static let exists = "exists"
+    static let missing = "missing"
+    static let noKeysStored = "no keys stored"
+    static let commandNotFound = "command not found"
+    static let usageLines = [
+        "usage: safeKey <service> <account> [--prefix <expected start>] [--allow-spaces]",
+        "       safeKey show <service> <account>",
+        "       safeKey delete <service> <account>",
+        "       safeKey list",
+        "       safeKey run [--env-file <path>] -- <command> [arguments]",
+        "       safeKey has <service> <account>",
+        "       names use letters, digits and . _ @ : / - only",
+    ]
+
+    static func runRequestProblem(_ problem: RunRequestProblem) -> String {
+        switch problem {
+        case .malformedReferences(let variables):
+            return "env file error: not a valid safekey://service/account reference in \(variables.joined(separator: ", "))"
+        case .variablesThatCanRedirectTheCommand(let variables):
+            return "env file error: a file with safekey:// references must not set \(variables.joined(separator: ", "))"
+        }
+    }
+
+    static func named(_ name: SecretName) -> String { "service=\(name.service) account=\(name.account)" }
+    static func stored(_ name: SecretName) -> String { "stored \(named(name))" }
+    static func revealed(_ name: SecretName) -> String { "revealed \(named(name))" }
+    static func deleted(_ name: SecretName) -> String { "deleted \(named(name))" }
+    static func copied(_ name: SecretName, clipboardClearsInSeconds seconds: Int) -> String {
+        "copied \(named(name)) clipboard_clears_in_seconds=\(seconds)"
+    }
+    static func noItem(_ name: SecretName) -> String { "no item for \(named(name))" }
+    static func listed(_ name: SecretName) -> String { "\(name.service) \(name.account)" }
+    static func unreadableItemFile(_ fileName: String) -> String { "unreadable item file: \(fileName)" }
+    static func storageError(_ error: Any) -> String { "storage error: \(error)" }
+    static func touchIDError(code: Int, description: String) -> String { "touch id: \(code) \(description)" }
+    static func cannotReadEnvFile(_ path: String) -> String { "cannot read env file: \(path)" }
+    static func cannotRun(_ command: String, reason: String) -> String { "cannot run \(command): \(reason)" }
+}

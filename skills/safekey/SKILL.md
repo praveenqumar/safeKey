@@ -1,0 +1,82 @@
+---
+name: safekey
+description: Collect a secret from the user through the safeKey Touch ID panel, so the value never enters the chat, a command line or a file. Use when a task needs an API key, token or password that the user must supply; when you are about to ask the user to paste a secret or to run `security add-generic-password`; or when the user wants to see or delete a stored secret.
+---
+
+# safeKey
+
+safeKey opens a panel on the user's screen. The user types or pastes the secret there and confirms with Touch ID. You receive one status line, never the value.
+
+**The rule that every step serves:** the value travels only user → panel → Secure Enclave storage → the process that needs it. In chat, files, commits and `.env` files, refer to a secret by its name: `<service> / <account>`.
+
+## Store a secret
+
+1. **Name it.** `service` is the product (`sentry`, `notion`, `myapp-db`). `account` is the environment or identity (`prod`, `dev`, `praveen`). Names use letters, digits and `. _ @ : / -` only.
+2. **Check whether it exists.** This prints no value:
+   ```bash
+   safeKey has <service> <account>
+   ```
+   If it exists and the user did not ask to replace it, use it and stop here.
+3. **Tell the user**, in the same turn and before the command: which secret you need, why, and that a safeKey panel opens now.
+4. **Run it with a timeout of 10 minutes.** The command blocks until the user acts.
+   ```bash
+   safeKey <service> <account>
+   ```
+   - Add `--prefix <start>` only when the key format has a documented start, for example `--prefix sntrys_`. Omit it when you are not sure.
+   - Add `--allow-spaces` only for a passphrase.
+5. **Read the result.** Done means both: stdout is `stored service=<service> account=<account>`, and the check from step 2 prints `exists`.
+
+| stdout / stderr | Exit | Meaning | Your next action |
+|---|---|---|---|
+| `stored service=… account=…` | 0 | Stored | Continue the task |
+| `cancelled` | 1 | The user closed the panel | Stop. Ask the user how to continue. Open the panel again only when they say so |
+| `usage: …` | 2 | Bad name or option | Correct the command |
+| `storage error: …` (stderr) | – | The storage refused | Report the line to the user |
+
+## Use a stored secret
+
+Write a reference in the env file in place of the value, then start the command through safeKey:
+
+```bash
+echo 'SENTRY_AUTH_TOKEN=safekey://sentry/prod' >> .env
+safeKey run -- sentry-cli releases list
+```
+
+- The panel shows the command and the key names. After the user's Touch ID, the command starts with the real values in its environment.
+- `--env-file <path>` names another file. The default is `.env` in the current folder.
+- The service name in a reference ends at the first `/`.
+- Run it with a timeout of 10 minutes plus the time that the command needs.
+
+| stderr / stdout | Exit | Meaning |
+|---|---|---|
+| the command's own output | the command's own | It ran |
+| `cancelled` | 1 | The user refused. Stop and ask |
+| `no item for service=… account=…` | 1 | Store that item first |
+| `cannot read env file: …` | 2 | Wrong path |
+| `env file error: …` | 2 | A `safekey://` value is malformed, or the file also sets `PATH`, `DYLD_*`, `LD_*`, `*_OPTIONS`, `BASH_ENV` or `ENV`. Correct the file |
+
+Keep the values out of your output: do not run `env`, `printenv` or `echo $VAR` through `safeKey run`.
+
+## Show or delete
+
+Both are for the user. Run them only when the user asks.
+
+| User wants | Command | What you get |
+|---|---|---|
+| To see a value | `safeKey show <service> <account>` | `revealed …` or `copied …`. The value shows in the panel only, for 20 seconds |
+| To delete an item | `safeKey delete <service> <account>` | `deleted service=… account=…`, or `cancelled` |
+| To list the names | `safeKey list` | One `<service> <account>` line for each item, after Touch ID |
+
+`no item for service=… account=…` (exit 1) means the name does not exist. Check the spelling with the user.
+
+## How it is protected, and where it stops
+
+Each item is a file encrypted with a key that the Secure Enclave releases only after Touch ID. Store, show, list and delete each need one touch from the user. A forged, changed or renamed item file is rejected.
+
+State these limits when the user asks how safe it is:
+
+- A program that runs as the user can delete the item files, and can put back an older copy of one.
+- `safeKey has` needs no touch. A program can test a name that it guesses.
+- A program can show its own Touch ID prompt for the same chip key. One touch on such a prompt gives it every item.
+- After `safeKey run`, the value is in the environment of the command and of its children. Other programs of the user can read it there while they run.
+- A new or removed fingerprint on the Mac makes every item unreadable.
