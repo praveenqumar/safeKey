@@ -19,6 +19,16 @@ This builds `safeKey.app`, signs it with your Apple Development certificate and 
 
 A notarized download that needs none of this is planned.
 
+### Tab completion for zsh
+
+Link `completions/_safeKey` into a folder of your `fpath`, then start a new shell.
+
+```bash
+ln -s "$PWD/completions/_safeKey" ~/.oh-my-zsh/custom/completions/_safeKey
+```
+
+Stored names are not completed, because a list of them needs Touch ID.
+
 ## Use
 
 ```bash
