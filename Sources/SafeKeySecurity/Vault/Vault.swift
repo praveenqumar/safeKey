@@ -27,12 +27,15 @@ public struct Vault {
         return itemsFolder.appendingPathComponent(digestOfName).appendingPathExtension(itemFileExtension)
     }
 
-    var itemFiles: [URL] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: itemsFolder, includingPropertiesForKeys: nil)) ?? []
+    func itemFiles() throws -> [URL] {
+        guard FileManager.default.fileExists(atPath: itemsFolder.path) else { return [] }
+        guard let files = try? FileManager.default.contentsOfDirectory(at: itemsFolder, includingPropertiesForKeys: nil) else {
+            throw VaultError.fileUnreadable(itemsFolder.lastPathComponent)
+        }
         return files.filter { $0.pathExtension == itemFileExtension }
     }
 
-    public var isEmpty: Bool { itemFiles.isEmpty }
+    public func isEmpty() throws -> Bool { try itemFiles().isEmpty }
 
     public func contains(_ name: SecretName) -> Bool {
         FileManager.default.fileExists(atPath: itemFile(for: name).path)
@@ -49,7 +52,7 @@ public struct Vault {
             guard let blob = try? Data(contentsOf: chipKeyFile) else { throw VaultError.fileUnreadable(chipKeyFile.lastPathComponent) }
             return SecureEnclaveKey(blob: blob)
         }
-        guard mayCreate, isEmpty else { throw VaultError.chipKeyMissing }
+        guard mayCreate, try isEmpty() else { throw VaultError.chipKeyMissing }
         let newKey = try SecureEnclaveKey.createNeedingFingerprint()
         try writeForOwnerOnly(newKey.blob, to: chipKeyFile)
         return newKey
@@ -65,7 +68,10 @@ public struct Vault {
     }
 
     func store(_ secret: String, as name: SecretName, with key: SymmetricKey) throws {
-        guard isEmpty || itemFiles.contains(where: { opens($0, with: key) }) else { throw VaultError.keyOpensNoExistingItem }
+        let existingFiles = try itemFiles()
+        guard existingFiles.isEmpty || existingFiles.contains(where: { opens($0, with: key) }) else {
+            throw VaultError.keyOpensNoExistingItem
+        }
         try writeForOwnerOnly(SealedItem(name: name, secret: secret).sealed(with: key), to: itemFile(for: name))
     }
 
@@ -80,10 +86,10 @@ public struct Vault {
         return secrets
     }
 
-    func listing(with key: SymmetricKey) -> VaultListing {
+    func listing(with key: SymmetricKey) throws -> VaultListing {
         var names: [SecretName] = []
         var unreadableFileNames: [String] = []
-        for file in itemFiles {
+        for file in try itemFiles() {
             if let sealedBytes = try? Data(contentsOf: file), let item = try? SealedItem(opening: sealedBytes, with: key) {
                 names.append(item.name)
             } else {
@@ -111,6 +117,6 @@ public struct Vault {
     }
 
     public func listing(unlockedBy authenticatedContext: LAContext) throws -> VaultListing {
-        listing(with: try masterKey(unlockedBy: authenticatedContext))
+        try listing(with: masterKey(unlockedBy: authenticatedContext))
     }
 }

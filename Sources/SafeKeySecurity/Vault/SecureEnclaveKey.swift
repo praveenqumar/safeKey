@@ -8,10 +8,10 @@ struct SecureEnclaveKey {
     static var chipIsAvailable: Bool { SecureEnclave.isAvailable }
 
     static func createNeedingFingerprint() throws -> SecureEnclaveKey {
-        try create(accessFlags: [.privateKeyUsage, .biometryCurrentSet])
+        try create(accessControl: [.privateKeyUsage, .biometryCurrentSet])
     }
 
-    static func create(accessFlags: SecAccessControlCreateFlags) throws -> SecureEnclaveKey {
+    static func create(accessControl accessFlags: SecAccessControlCreateFlags) throws -> SecureEnclaveKey {
         var creationError: Unmanaged<CFError>?
         guard let fingerprintOnlyAccess = SecAccessControlCreateWithFlags(
             nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, accessFlags, &creationError
@@ -25,18 +25,18 @@ struct SecureEnclaveKey {
         }
     }
 
-    static func pointWhosePrivateKeyNobodyKnows() -> P256.KeyAgreement.PublicKey {
+    static let pointWhosePrivateKeyNobodyKnows: P256.KeyAgreement.PublicKey = {
         var attempt = 0
         while true {
             let candidateX = Data(SHA256.hash(data: Data("safeKey fixed point \(attempt)".utf8)))
             if let point = try? P256.KeyAgreement.PublicKey(compressedRepresentation: Data([0x02]) + candidateX) { return point }
             attempt += 1
         }
-    }
+    }()
 
     func sharedSecretWithFixedPoint(through context: LAContext) throws -> SharedSecret {
         try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: blob, authenticationContext: context)
-            .sharedSecretFromKeyAgreement(with: SecureEnclaveKey.pointWhosePrivateKeyNobodyKnows())
+            .sharedSecretFromKeyAgreement(with: SecureEnclaveKey.pointWhosePrivateKeyNobodyKnows)
     }
 
     var worksWithoutFingerprint: Bool {

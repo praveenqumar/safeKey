@@ -54,6 +54,9 @@ safeKey run -- sentry-cli releases list
 | `no item for service=… account=…` | 1 | Store that item first |
 | `cannot read env file: …` | 2 | Wrong path |
 | `env file error: …` | 2 | A `safekey://` value is malformed, or the file also sets `PATH`, `DYLD_*`, `LD_*`, `*_OPTIONS`, `BASH_ENV` or `ENV`. Correct the file |
+| `command error: …` | 2 | The command is too long for the panel to show in full. Put it in a script file |
+| `removed from the inherited environment: …` (stderr) | – | safeKey dropped variables such as `NODE_OPTIONS` that can redirect the command. The command still ran |
+| `cannot run …: the executable changed while the panel was open` | 126 | Run it again |
 
 Keep the values out of your output: do not run `env`, `printenv` or `echo $VAR` through `safeKey run`.
 

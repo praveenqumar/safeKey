@@ -57,3 +57,8 @@ let nameThatIsNeverStored = ["integration-test-\(UUID().uuidString)", "none"]
         #expect(result.standardError.hasPrefix("env file error:"))
     }
 }
+
+@Test func runRefusesADirectoryAsTheCommand() throws {
+    let envFile = try BuiltBinary.temporaryEnvFile("A=1\n")
+    #expect(try BuiltBinary.run(["run", "--env-file", envFile, "--", "/usr/bin"]).exitCode == 127)
+}

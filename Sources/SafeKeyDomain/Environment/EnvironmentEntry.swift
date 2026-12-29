@@ -3,6 +3,14 @@ public struct EnvironmentEntry: Equatable {
     public let value: String
 
     static let referencePrefix = "safekey://"
+    static let variablesThatRedirectACommand: Set<String> = [
+        "PATH", "BASH_ENV", "ENV", "IFS", "PROMPT_COMMAND", "ZDOTDIR",
+        "PYTHONSTARTUP", "PYTHONPATH", "PYTHONHOME", "NODE_PATH", "RUBYOPT", "RUBYLIB", "PERL5OPT", "PERL5LIB",
+        "GIT_SSH", "GIT_SSH_COMMAND", "GIT_EXEC_PATH",
+        "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS",
+    ]
+    static let prefixesThatRedirectACommand = ["DYLD_", "LD_"]
+    static let suffixThatRedirectsACommand = "_OPTIONS"
 
     public init(variable: String, value: String) {
         self.variable = variable
@@ -19,8 +27,11 @@ public struct EnvironmentEntry: Equatable {
         return SecretName(service: parts[0], account: parts[1])
     }
 
-    public var canRedirectTheCommand: Bool {
-        ["PATH", "BASH_ENV", "ENV"].contains(variable)
-            || variable.hasPrefix("DYLD_") || variable.hasPrefix("LD_") || variable.hasSuffix("_OPTIONS")
+    public static func canRedirectTheCommand(variable: String) -> Bool {
+        variablesThatRedirectACommand.contains(variable)
+            || prefixesThatRedirectACommand.contains(where: variable.hasPrefix)
+            || variable.hasSuffix(suffixThatRedirectsACommand)
     }
+
+    public var canRedirectTheCommand: Bool { EnvironmentEntry.canRedirectTheCommand(variable: variable) }
 }

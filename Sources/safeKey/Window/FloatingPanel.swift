@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 let dialogWidth: CGFloat = 370
-let transparentCanvasSize = CGSize(width: 520, height: 640)
+let transparentCanvasSize = CGSize(width: 520, height: 780)
 let spaceAboveDialogInCanvas: CGFloat = 60
 
 final class FloatingPanel: NSPanel {

@@ -59,7 +59,9 @@ enum PanelCopy {
     enum Run {
         static let title = "Allow keys"
         static let confirm = "Confirm to give these keys to the command."
-        static func envFile(_ path: String) -> String { "Values from \(path)" }
+        static func envFile(_ path: String, variableCount: Int) -> String {
+            "\(variableCount) variable\(variableCount == 1 ? "" : "s") from \(path)"
+        }
         static func reference(_ reference: SecretReference) -> String { "\(reference.variable) ← \(displayName(reference.secret))" }
         static func touchIDReason(command: String) -> String { "give keys to \(command)" }
     }

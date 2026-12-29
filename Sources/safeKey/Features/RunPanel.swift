@@ -4,23 +4,22 @@ import SwiftUI
 
 struct RunPanel: View {
     let vault: Vault
-    let run: ApprovedRun
+    let run: RunAwaitingApproval
     let callerChain: String
-    let tallestCommandBox: CGFloat = 84
     let tallestReferenceBox: CGFloat = 96
-
-    var commandAsExecuted: String {
-        ([run.executablePath] + run.request.command.dropFirst()).joined(separator: " ")
-    }
 
     var body: some View {
         DialogCard {
             BrandHeader(callerChain: callerChain)
             Text(PanelCopy.Run.title).font(.system(size: 23, weight: .semibold)).tracking(-0.65).padding(.bottom, 12)
-            detailBox(tallest: tallestCommandBox) {
-                Text(commandAsExecuted).fixedSize(horizontal: false, vertical: true)
+            detailBox(tallest: .infinity) {
+                Text(run.request.commandForDisplay(executablePath: run.executable.path)).fixedSize(horizontal: false, vertical: true)
             }
-            HintLine(symbolName: SymbolName.document, text: PanelCopy.Run.envFile(run.envFilePath)).padding(.bottom, 8)
+            HintLine(
+                symbolName: SymbolName.document,
+                text: PanelCopy.Run.envFile(run.envFilePath, variableCount: run.request.references.count)
+            )
+            .padding(.bottom, 8)
             detailBox(tallest: tallestReferenceBox) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(run.request.references, id: \.variable) { reference in

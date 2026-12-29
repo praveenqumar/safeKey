@@ -14,11 +14,36 @@ import Testing
     #expect(request.referencedSecrets == [sentryProd, SecretName(service: "aws", account: "team/prod")!])
 }
 
-@Test func runRequestReplacesOnlyReferencesWithSecrets() {
-    let request = RunRequest(envFileText: "A=safekey://sentry/prod\nB=plain\nA2=safekey://sentry/prod", command: ["true"])
-    let resolved = request.environment(resolvedWith: [sentryProd: "real-value"])
-    #expect(resolved.map(\.value) == ["real-value", "plain", "real-value"])
-    #expect(request.referencedSecrets == [sentryProd])
+@Test func environmentReplacesReferencesAndDropsInheritedRedirectingVariables() {
+    let request = RunRequest(envFileText: "A=safekey://sentry/prod\nB=plain", command: ["true"])
+    let inherited = ["HOME": "/h", "PATH": "/bin", "NODE_OPTIONS": "--require x", "DYLD_INSERT_LIBRARIES": "x", "PYTHONSTARTUP": "x", "B": "old"]
+    #expect(request.inheritedVariablesRemoved(from: inherited) == ["DYLD_INSERT_LIBRARIES", "NODE_OPTIONS", "PYTHONSTARTUP"])
+    #expect(request.environment(inherited: inherited, resolvedWith: [sentryProd: "real"]) == ["HOME": "/h", "PATH": "/bin", "A": "real", "B": "plain"])
+}
+
+@Test func environmentWithoutReferencesKeepsEveryInheritedVariable() {
+    let request = RunRequest(envFileText: "PORT=1", command: ["true"])
+    let inherited = ["NODE_OPTIONS": "--require x"]
+    #expect(request.inheritedVariablesRemoved(from: inherited).isEmpty)
+    #expect(request.environment(inherited: inherited, resolvedWith: [:]) == ["NODE_OPTIONS": "--require x", "PORT": "1"])
+}
+
+@Test func commandDisplayKeepsArgumentBoundariesAndControlCharactersVisible() {
+    #expect(RunRequest.argumentForDisplay("npm") == "npm")
+    #expect(RunRequest.argumentForDisplay("a b") == "\"a b\"")
+    #expect(RunRequest.argumentForDisplay("") == "\"\"")
+    #expect(RunRequest.argumentForDisplay("x\n\ny") == "\"x\\n\\ny\"")
+    let twoArguments = RunRequest(envFileText: "", command: ["sh", "-c", "a", "b"]).commandForDisplay(executablePath: "/bin/sh")
+    let oneArgument = RunRequest(envFileText: "", command: ["sh", "-c", "a b"]).commandForDisplay(executablePath: "/bin/sh")
+    #expect(twoArguments != oneArgument)
+}
+
+@Test func referencesNeedEachVariableOnceAndACommandThatFitsThePanel() {
+    #expect(RunRequest(envFileText: "A=safekey://sentry/prod\nA=other", command: ["true"]).problem == .variablesSetTwice(["A"]))
+    let longArgument = String(repeating: "x", count: 500)
+    #expect(RunRequest(envFileText: "A=safekey://sentry/prod", command: ["sh", "-c", longArgument]).problem
+        == .commandTooLongToShowInFull(characters: 506, limit: 400))
+    #expect(RunRequest(envFileText: "PORT=1", command: ["sh", "-c", longArgument]).problem == nil)
 }
 
 @Test func envFileEdgeCases() {
@@ -33,8 +58,9 @@ import Testing
 }
 
 @Test func referencesMustNotComeWithVariablesThatRedirectTheCommand() {
-    for variable in ["PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV"] {
+    for variable in ["PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONSTARTUP", "RUBYOPT", "GIT_SSH_COMMAND", "SSL_CERT_FILE"] {
         let request = RunRequest(envFileText: "\(variable)=x\nKEY=safekey://sentry/prod", command: ["true"])
+        #expect(EnvironmentEntry.canRedirectTheCommand(variable: variable))
         #expect(request.problem == .variablesThatCanRedirectTheCommand([variable]))
     }
     #expect(RunRequest(envFileText: "PATH=/opt/bin\nPORT=1", command: ["true"]).problem == nil)

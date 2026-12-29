@@ -26,6 +26,9 @@ func runApplication(presenting panel: PanelNeeded, vault: Vault) -> Never {
     exit(0)
 }
 
+var noCoreDumps = rlimit(rlim_cur: 0, rlim_max: 0)
+setrlimit(RLIMIT_CORE, &noCoreDumps)
+
 let vault = Vault()
 let parsedCommand = Command(arguments: Array(CommandLine.arguments.dropFirst()))
 let step = parsedCommand.map { nextStep(for: $0, in: vault) } ?? .exit(code: 2, standardError: OutputLine.usageLines)

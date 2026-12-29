@@ -7,26 +7,19 @@ enum PanelNeeded {
     case reveal(SecretName)
     case delete(SecretName)
     case list
-    case run(ApprovedRun)
+    case run(RunAwaitingApproval)
 }
 
-struct ApprovedRun {
+struct RunAwaitingApproval {
     let request: RunRequest
-    let executablePath: String
+    let executable: ExecutableFile
     let envFilePath: String
 }
 
 enum NextStep {
     case present(PanelNeeded)
     case exit(code: Int32, standardOutput: [String] = [], standardError: [String] = [])
-    case exec(ApprovedRun)
-}
-
-func absolutePath(ofCommand name: String) -> String? {
-    let searchPath = ProcessInfo.processInfo.environment["PATH"] ?? ""
-    let candidates = name.contains("/") ? [name] : searchPath.split(separator: ":").map { "\($0)/\(name)" }
-    return candidates.first(where: FileManager.default.isExecutableFile(atPath:))
-        .map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+    case exec(RunAwaitingApproval)
 }
 
 func nextStepForRun(envFilePath: String, command: [String], in vault: Vault) -> NextStep {
@@ -41,13 +34,14 @@ func nextStepForRun(envFilePath: String, command: [String], in vault: Vault) -> 
     guard missingSecrets.isEmpty else {
         return .exit(code: 1, standardError: missingSecrets.map(OutputLine.noItem))
     }
-    guard let executablePath = absolutePath(ofCommand: command[0]) else {
+    let searchPath = ProcessInfo.processInfo.environment["PATH"] ?? ""
+    guard let executable = ExecutableFile(forCommand: command[0], searchPath: searchPath) else {
         return .exit(code: 127, standardError: [OutputLine.cannotRun(command[0], reason: OutputLine.commandNotFound)])
     }
-    let run = ApprovedRun(
+    let run = RunAwaitingApproval(
         request: request,
-        executablePath: executablePath,
-        envFilePath: URL(fileURLWithPath: envFilePath).standardizedFileURL.path
+        executable: executable,
+        envFilePath: URL(fileURLWithPath: envFilePath).resolvingSymlinksInPath().path
     )
     return request.referencedSecrets.isEmpty ? .exec(run) : .present(.run(run))
 }
@@ -65,7 +59,10 @@ func nextStep(for command: Command, in vault: Vault) -> NextStep {
             ? .exit(code: 0, standardOutput: [OutputLine.exists])
             : .exit(code: 1, standardOutput: [OutputLine.missing])
     case .list:
-        return vault.isEmpty ? .exit(code: 0, standardError: [OutputLine.noKeysStored]) : .present(.list)
+        guard let vaultIsEmpty = try? vault.isEmpty() else {
+            return .exit(code: 2, standardError: [OutputLine.storageError(VaultError.fileUnreadable("items"))])
+        }
+        return vaultIsEmpty ? .exit(code: 0, standardError: [OutputLine.noKeysStored]) : .present(.list)
     case .run(let envFilePath, let command):
         return nextStepForRun(envFilePath: envFilePath, command: command, in: vault)
     }

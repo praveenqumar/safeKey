@@ -6,6 +6,10 @@ enum OutputLine {
     static let missing = "missing"
     static let noKeysStored = "no keys stored"
     static let commandNotFound = "command not found"
+    static let executableChangedAfterApproval = "the executable changed while the panel was open"
+    static func removedInheritedVariables(_ variables: [String]) -> String {
+        "removed from the inherited environment: \(variables.joined(separator: ", "))"
+    }
     static let usageLines = [
         "usage: safeKey <service> <account> [--prefix <expected start>] [--allow-spaces]",
         "       safeKey show <service> <account>",
@@ -22,6 +26,10 @@ enum OutputLine {
             return "env file error: not a valid safekey://service/account reference in \(variables.joined(separator: ", "))"
         case .variablesThatCanRedirectTheCommand(let variables):
             return "env file error: a file with safekey:// references must not set \(variables.joined(separator: ", "))"
+        case .variablesSetTwice(let variables):
+            return "env file error: a file with safekey:// references must set each variable once: \(variables.joined(separator: ", "))"
+        case .commandTooLongToShowInFull(let characters, let limit):
+            return "command error: the command has \(characters) characters and the panel shows \(limit). Put it in a script file"
         }
     }
 

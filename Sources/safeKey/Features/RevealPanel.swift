@@ -12,8 +12,7 @@ struct RevealPanel: View {
     let name: SecretName
     let callerChain: String
     @State private var revealedKey: String?
-    @State private var secondsLeft = secondsBeforeRevealHides
-    let countdownTick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+    @State private var hidesAt = Date.distantFuture
 
     var body: some View {
         DialogCard {
@@ -31,7 +30,12 @@ struct RevealPanel: View {
                     .background(Palette.fieldBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.fieldBorder))
                     .accessibilityHidden(true)
-                    HintLine(symbolName: SymbolName.timer, text: PanelCopy.Reveal.hidesIn(seconds: Int(max(secondsLeft, 0).rounded(.up))))
+                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                        HintLine(
+                            symbolName: SymbolName.timer,
+                            text: PanelCopy.Reveal.hidesIn(seconds: Int(max(hidesAt.timeIntervalSince(timeline.date), 0).rounded(.up)))
+                        )
+                    }
                     DialogButtons(secondaryTitle: PanelCopy.Reveal.copy, primaryTitle: PanelCopy.Reveal.done, secondaryAction: copyThenClearClipboardLater, primaryAction: finishReveal)
                 }
                 .transition(.opacity)
@@ -40,11 +44,6 @@ struct RevealPanel: View {
             }
         }
         .onAppear { revealAfterTouchID() }
-        .onReceive(countdownTick) { _ in
-            guard revealedKey != nil else { return }
-            secondsLeft -= 0.1
-            if secondsLeft <= 0 { finishReveal() }
-        }
     }
 
     func revealAfterTouchID() {
@@ -64,6 +63,8 @@ struct RevealPanel: View {
                 return
             }
             SystemSound.success.play()
+            hidesAt = Date.now.addingTimeInterval(secondsBeforeRevealHides)
+            DispatchQueue.main.asyncAfter(deadline: .now() + secondsBeforeRevealHides, execute: finishReveal)
             withAnimation(.easeOut(duration: 0.28)) { revealedKey = key }
         }
     }

@@ -16,9 +16,9 @@ let sentryDev = SecretName(service: "sentry", account: "dev")!
     #expect(vault.itemFile(for: SecretName(service: "a", account: "b/c")!) != vault.itemFile(for: SecretName(service: "a/b", account: "c")!))
 }
 
-@Test func emptyVaultContainsNothing() {
+@Test func emptyVaultContainsNothing() throws {
     let vault = emptyTemporaryVault()
-    #expect(vault.isEmpty)
+    #expect(try vault.isEmpty())
     #expect(!vault.contains(sentryProd))
 }
 
@@ -37,7 +37,7 @@ let sentryDev = SecretName(service: "sentry", account: "dev")!
     try vault.store("second", as: sentryDev, with: key)
     try vault.store("replaced", as: sentryProd, with: key)
     #expect(try vault.read([sentryProd, sentryDev], with: key) == [sentryProd: "replaced", sentryDev: "second"])
-    #expect(vault.listing(with: key).names == [sentryDev, sentryProd])
+    #expect(try vault.listing(with: key).names == [sentryDev, sentryProd])
     try vault.delete(sentryDev)
     #expect(!vault.contains(sentryDev))
     #expect(throws: VaultError.noSuchItem) { try vault.read([sentryDev], with: key) }
@@ -51,7 +51,15 @@ let sentryDev = SecretName(service: "sentry", account: "dev")!
     #expect(throws: VaultError.itemWasChangedOutsideSafeKey) { try vault.read([sentryDev], with: key) }
     try Data("forged".utf8).write(to: vault.itemFile(for: sentryProd))
     #expect(throws: VaultError.itemWasChangedOutsideSafeKey) { try vault.read([sentryProd], with: key) }
-    #expect(vault.listing(with: key).unreadableFileNames.count == 1)
+    #expect(try vault.listing(with: key).unreadableFileNames.count == 1)
+}
+
+@Test func unreadableItemsFolderIsAnErrorAndNotAnEmptyVault() throws {
+    let vault = emptyTemporaryVault()
+    try vault.store("value", as: sentryProd, with: SymmetricKey(size: .bits256))
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: vault.itemsFolder.path)
+    #expect(throws: VaultError.self) { try vault.isEmpty() }
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: vault.itemsFolder.path)
 }
 
 @Test func storeRefusesAKeyThatOpensNoExistingItem() throws {

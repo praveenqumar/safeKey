@@ -8,8 +8,8 @@ enum CallerChain {
         let output = Pipe()
         processStatus.standardOutput = output
         guard (try? processStatus.run()) != nil else { return nil }
-        processStatus.waitUntilExit()
         let line = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        processStatus.waitUntilExit()
         let fields = line.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ", maxSplits: 1)
         guard fields.count == 2, let parentID = Int32(fields[0]) else { return nil }
         let name = URL(fileURLWithPath: String(fields[1])).lastPathComponent
