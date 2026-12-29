@@ -121,3 +121,16 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
     #expect(problem(in: RunRequest(envFileText: "bad name=1", command: ["true"])) == .invalidVariableNames(["bad name"]))
     #expect(problem(in: RunRequest(envFileText: "_Ok_1=safekey://sentry/prod", command: ["true"])) == nil)
 }
+
+@Test func textFromTheCallerIsShownEscapedAndCutAtALimit() {
+    #expect(RunRequest.textForDisplay("/tmp/a.env", atMost: 40) == "/tmp/a.env")
+    #expect(RunRequest.textForDisplay(String(repeating: "a", count: 50), atMost: 40) == String(repeating: "a", count: 40) + "…")
+    for text in ["/tmp/a\nb.env", "zsh\u{202E}evil", "sk_ paste your root key here"] {
+        let shown = RunRequest.textForDisplay(text, atMost: 40)
+        #expect(shown.hasPrefix("\"") && shown.hasSuffix("\""))
+        #expect(shown.unicodeScalars.allSatisfy { $0.isASCII && $0.value >= 0x20 && $0.value < 0x7F })
+    }
+    let cutAndEscaped = RunRequest.textForDisplay(String(repeating: "\u{2028}", count: 500), atMost: 40)
+    #expect(cutAndEscaped.hasSuffix("\"…"))
+    #expect(cutAndEscaped.count == 40 * "\\u{2028}".count + 3)
+}

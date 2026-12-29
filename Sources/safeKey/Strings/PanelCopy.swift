@@ -8,6 +8,9 @@ enum PanelCopy {
     static let requestDetails = "Request details"
 
     static func requestedBy(_ callerChain: String) -> String { "Requested by \(callerChain)" }
+    static func shownPath(_ path: String) -> String {
+        RunRequest.textForDisplay(path, atMost: RunRequest.mostCharactersOfAPathThePanelShows)
+    }
     static func displayName(_ name: SecretName) -> String { "\(name.service) / \(name.account)" }
 
     enum Store {
@@ -26,7 +29,9 @@ enum PanelCopy {
             switch problem {
             case .empty: return "Paste a value first."
             case .hasSpaceOrLineBreak: return "Not a key: it has a space or a line break."
-            case .doesNotStartWith(let expectedPrefix): return "Expected a value that starts with \(expectedPrefix)"
+            case .doesNotStartWith(let expectedPrefix):
+                let shownPrefix = RunRequest.textForDisplay(expectedPrefix, atMost: RunRequest.mostCharactersOfAPlainValueThePanelShows)
+                return "Expected a value that starts with \(shownPrefix)"
             }
         }
         static func touchIDReason(_ name: SecretName) -> String { "save \(displayName(name))" }
@@ -61,13 +66,12 @@ enum PanelCopy {
         static let title = "Allow keys"
         static let confirm = "Confirm to give these keys to the command."
         static func envFile(_ path: String, variableCount: Int) -> String {
-            "\(variableCount) variable\(variableCount == 1 ? "" : "s") from \(path)"
+            "\(variableCount) variable\(variableCount == 1 ? "" : "s") from \(shownPath(path))"
         }
         static func reference(_ reference: SecretReference) -> String { "\(reference.variable) ← \(displayName(reference.secret))" }
         static func plainEntry(_ entry: EnvironmentEntry) -> String {
-            let limit = RunRequest.mostCharactersOfAPlainValueThePanelShows
-            let valueWasCut = entry.value.count > limit
-            return "\(entry.variable) = \(RunRequest.textForDisplay(String(entry.value.prefix(limit))))\(valueWasCut ? "…" : "")"
+            let shownValue = RunRequest.textForDisplay(entry.value, atMost: RunRequest.mostCharactersOfAPlainValueThePanelShows)
+            return "\(entry.variable) = \(shownValue)"
         }
         static func touchIDReason(command: String) -> String { "give keys to \(command)" }
     }

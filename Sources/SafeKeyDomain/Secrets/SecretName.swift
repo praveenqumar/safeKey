@@ -10,8 +10,11 @@ public struct SecretName: Hashable, Comparable {
         self.account = account
     }
 
+    public static let mostCharactersInAPart = 64
+
     public static func isValidPart(_ part: String) -> Bool {
-        part.range(of: "^[A-Za-z0-9._@:/][A-Za-z0-9._@:/-]*$", options: .regularExpression) != nil
+        part.count <= mostCharactersInAPart
+            && part.range(of: "^[A-Za-z0-9._@:/][A-Za-z0-9._@:/-]*$", options: .regularExpression) != nil
     }
 
     public static func < (left: SecretName, right: SecretName) -> Bool {

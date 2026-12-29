@@ -21,4 +21,8 @@ echo 'VERIFY=safekey://safeKey-verify/dummy' > "$env_file"
 "$safekey" run --env-file "$env_file" -- /bin/sh -c 'test -n "$VERIFY"'
 echo "5/5 delete: press Delete, touch the sensor"
 "$safekey" delete safeKey-verify dummy
+if "$safekey" has safeKey-verify dummy > /dev/null; then
+    echo "verify failed: the dummy item still exists"
+    exit 1
+fi
 echo "verify ok"

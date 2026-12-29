@@ -1,4 +1,5 @@
 import Foundation
+import SafeKeyDomain
 
 enum CallerChain {
     static func parentProcess(of processID: Int32) -> (parentID: Int32, name: String)? {
@@ -21,7 +22,7 @@ enum CallerChain {
         var processID = getppid()
         while processID > 1, callerNames.count < 4, let caller = parentProcess(of: processID) {
             if caller.name == "login" { break }
-            callerNames.append(caller.name)
+            callerNames.append(RunRequest.textForDisplay(caller.name, atMost: RunRequest.mostCharactersOfAPlainValueThePanelShows))
             processID = caller.parentID
         }
         return callerNames.isEmpty ? "unknown caller" : callerNames.joined(separator: " ← ")

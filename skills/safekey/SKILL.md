@@ -11,7 +11,7 @@ safeKey opens a panel on the user's screen. The user types or pastes the secret 
 
 ## Store a secret
 
-1. **Name it.** `service` is the product (`sentry`, `notion`, `myapp-db`). `account` is the environment or identity (`prod`, `dev`, `praveen`). Names use letters, digits and `. _ @ : / -` only.
+1. **Name it.** `service` is the product (`sentry`, `notion`, `myapp-db`). `account` is the environment or identity (`prod`, `dev`, `praveen`). Names use letters, digits and `. _ @ : / -` only, at most 64 characters each.
 2. **Check whether it exists.** This prints no value:
    ```bash
    safeKey has <service> <account>

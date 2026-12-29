@@ -20,6 +20,7 @@ public struct RunRequest {
     public static let mostCharactersOfCommandThePanelShows = 400
     public static let mostReferencesThePanelShows = 8
     public static let mostCharactersOfAPlainValueThePanelShows = 40
+    public static let mostCharactersOfAPathThePanelShows = 240
     public static let variablesKeptFromTheCaller: Set<String> = ["PATH", "TERM", "TMPDIR", "LANG", "TZ", "SSH_AUTH_SOCK"]
     public static let variablesTakenFromTheUserRecord = ["HOME", "USER", "LOGNAME", "SHELL"]
     static let prefixKeptFromTheCaller = "LC_"
@@ -41,6 +42,10 @@ public struct RunRequest {
     public static func textForDisplay(_ text: String) -> String {
         let needsNoQuotes = text.range(of: "^[A-Za-z0-9_@%+=:,./-]+$", options: .regularExpression) != nil
         return needsNoQuotes ? text : "\"" + text.unicodeScalars.map { $0.escaped(asASCII: true) }.joined() + "\""
+    }
+
+    public static func textForDisplay(_ text: String, atMost limit: Int) -> String {
+        textForDisplay(String(text.prefix(limit))) + (text.count > limit ? "…" : "")
     }
 
     public func commandForDisplay(executablePath: String) -> String {

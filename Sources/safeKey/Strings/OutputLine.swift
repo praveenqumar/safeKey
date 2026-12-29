@@ -19,7 +19,7 @@ enum OutputLine {
         "       safeKey list",
         "       safeKey run [--env-file <path>] -- <command> [arguments]",
         "       safeKey has <service> <account>",
-        "       names use letters, digits and . _ @ : / - only",
+        "       names use letters, digits and . _ @ : / - only, at most 64 characters each",
     ]
 
     static func runRequestProblem(_ problem: RunRequestProblem) -> String {
