@@ -50,10 +50,16 @@ let nameThatIsNeverStored = ["integration-test-\(UUID().uuidString)", "none"]
 @Test func runRefusesAMalformedReferenceAndARedirectingVariable() throws {
     let malformed = try BuiltBinary.temporaryEnvFile("KEY=safekey://bad name/x\n")
     let redirecting = try BuiltBinary.temporaryEnvFile("PATH=/tmp/evil\nKEY=safekey://sentry/prod\n")
-    for envFile in [malformed, redirecting] {
+    let invalidName = try BuiltBinary.temporaryEnvFile("KEY ← sentry / dev=safekey://sentry/prod\n")
+    for envFile in [malformed, redirecting, invalidName] {
         let result = try BuiltBinary.run(["run", "--env-file", envFile, "--", "sh", "-c", "echo started"])
         #expect(result.exitCode == 2)
         #expect(result.standardOutput.isEmpty)
         #expect(result.standardError.hasPrefix("env file error:"))
     }
+}
+
+@Test func runRefusesADirectoryAsTheCommand() throws {
+    let envFile = try BuiltBinary.temporaryEnvFile("A=1\n")
+    #expect(try BuiltBinary.run(["run", "--env-file", envFile, "--", "/usr/bin"]).exitCode == 127)
 }

@@ -29,7 +29,7 @@ struct BrandHeader: View {
             if showsRequestDetails {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(PanelCopy.requestedBy(callerChain)).font(.system(size: 12)).foregroundStyle(Palette.detailsText)
-                    Text(FileManager.default.currentDirectoryPath)
+                    Text(PanelCopy.shownPath(FileManager.default.currentDirectoryPath))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(Palette.detailsPath)
                 }

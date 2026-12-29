@@ -6,6 +6,9 @@ import Testing
     #expect(SecretName(service: "two words", account: "prod") == nil)
     #expect(SecretName(service: "-A", account: "prod") == nil)
     #expect(SecretName(service: "line\nbreak", account: "prod") == nil)
+    #expect(SecretName(service: String(repeating: "a", count: 64), account: "prod") != nil)
+    #expect(SecretName(service: String(repeating: "a", count: 65), account: "prod") == nil)
+    #expect(SecretName(service: "sentry", account: String(repeating: "a", count: 65)) == nil)
 }
 
 @Test func pasteCheckFindsEmptySpacedAndWrongPrefixValues() {

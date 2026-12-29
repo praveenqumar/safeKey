@@ -18,8 +18,16 @@ final class SensorHostView: NSView {
     var whenOnScreenInTheKeyWindow: (() -> Void)?
     var keyWindowObserver: NSObjectProtocol?
 
+    deinit { stopObservingTheKeyWindow() }
+
+    func stopObservingTheKeyWindow() {
+        keyWindowObserver.map(NotificationCenter.default.removeObserver)
+        keyWindowObserver = nil
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        stopObservingTheKeyWindow()
         guard let window else { return }
         if window.isKeyWindow {
             reportOnTheNextMainQueueTurn()
@@ -31,8 +39,7 @@ final class SensorHostView: NSView {
     }
 
     func reportOnTheNextMainQueueTurn() {
-        keyWindowObserver.map(NotificationCenter.default.removeObserver)
-        keyWindowObserver = nil
+        stopObservingTheKeyWindow()
         let report = whenOnScreenInTheKeyWindow
         whenOnScreenInTheKeyWindow = nil
         DispatchQueue.main.async { report?() }
@@ -55,37 +62,33 @@ struct EmbeddedFingerprintSensor: NSViewRepresentable {
     func updateNSView(_: SensorHostView, context _: Context) {}
 }
 
-let secondsBeforeTheOneRetryAfterASystemCancel = 0.3
+let secondsForTheSensorViewToAttachToItsContext = 0.4
 
-func evaluateFingerprint(
-    in fingerprintContext: LAContext, reason: String, retriesAfterSystemCancel: Int, whenDone: @escaping (LAContext?) -> Void
-) {
-    fingerprintContext.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { confirmed, evaluationError in
-        DispatchQueue.main.async {
-            let aNewerPromptReplacedThisOne = FingerprintPrompt.shared.contextWaitingForFinger !== fingerprintContext
-            guard !aNewerPromptReplacedThisOne else { return }
-            let systemCancelled = (evaluationError as? LAError)?.code == .systemCancel
-            if systemCancelled, retriesAfterSystemCancel > 0 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + secondsBeforeTheOneRetryAfterASystemCancel) {
-                    evaluateFingerprint(
-                        in: fingerprintContext, reason: reason, retriesAfterSystemCancel: retriesAfterSystemCancel - 1, whenDone: whenDone
-                    )
-                }
-                return
-            }
-            if let evaluationError {
-                writeToStandardError(OutputLine.touchIDError(code: (evaluationError as NSError).code, description: evaluationError.localizedDescription))
-            }
-            FingerprintPrompt.shared.contextWaitingForFinger = nil
-            whenDone(confirmed ? fingerprintContext : nil)
-        }
-    }
-}
-
-func confirmWithFingerprint(reason: String, whenDone: @escaping (LAContext?) -> Void) {
+func confirmWithFingerprint(reason: String, retriesAfterASystemCancel: Int = 1, whenDone: @escaping (LAContext?) -> Void) {
     let fingerprintContext = LAContext()
     FingerprintPrompt.shared.requestToStartWhenTheSensorIsOnScreen = {
-        evaluateFingerprint(in: fingerprintContext, reason: reason, retriesAfterSystemCancel: 1, whenDone: whenDone)
+        DispatchQueue.main.asyncAfter(deadline: .now() + secondsForTheSensorViewToAttachToItsContext) {
+            fingerprintContext.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) {
+                confirmed, evaluationError in
+                DispatchQueue.main.async {
+                    let aNewerPromptReplacedThisOne = FingerprintPrompt.shared.contextWaitingForFinger !== fingerprintContext
+                    guard !aNewerPromptReplacedThisOne else { return }
+                    let systemCancelled = (evaluationError as? LAError)?.code == .systemCancel
+                    if systemCancelled, retriesAfterASystemCancel > 0 {
+                        confirmWithFingerprint(reason: reason, retriesAfterASystemCancel: retriesAfterASystemCancel - 1, whenDone: whenDone)
+                        return
+                    }
+                    if let evaluationError {
+                        writeToStandardError(
+                            OutputLine.touchIDError(
+                                code: (evaluationError as NSError).code, description: evaluationError.localizedDescription
+                            ))
+                    }
+                    FingerprintPrompt.shared.contextWaitingForFinger = nil
+                    whenDone(confirmed ? fingerprintContext : nil)
+                }
+            }
+        }
     }
     FingerprintPrompt.shared.contextWaitingForFinger = fingerprintContext
 }

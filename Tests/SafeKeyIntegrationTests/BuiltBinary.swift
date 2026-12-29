@@ -9,7 +9,7 @@ struct BinaryResult {
 enum BuiltBinary {
     static let file = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent(".build/debug/safeKey")
+        .appendingPathComponent("build/safeKey.app/Contents/MacOS/safeKey")
 
     static func run(_ arguments: [String]) throws -> BinaryResult {
         let process = Process()

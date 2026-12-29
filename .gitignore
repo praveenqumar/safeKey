@@ -1,4 +1,7 @@
 .build/
+build/
 .swiftpm/
 .DS_Store
 *.env
+*.provisionprofile
+Signing/local.mk

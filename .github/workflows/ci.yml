@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Fetch the commit with git, because this repository uses SHA-256 object names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          credentials=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
+          git -c "http.extraheader=AUTHORIZATION: basic ${credentials}" fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+      - run: swift --version
+      - run: make lint
+      - run: swift build
+      - run: swift test --skip SafeKeyIntegrationTests

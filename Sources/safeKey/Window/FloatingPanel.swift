@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 let dialogWidth: CGFloat = 370
-let transparentCanvasSize = CGSize(width: 520, height: 640)
+let transparentCanvasSize = CGSize(width: 520, height: 780)
 let spaceAboveDialogInCanvas: CGFloat = 60
 
 final class FloatingPanel: NSPanel {
@@ -31,10 +31,11 @@ func presentPanel<Content: View>(_ content: Content, hiddenFromScreenCapture: Bo
     panel.hidesOnDeactivate = false
     panel.isMovableByWindowBackground = true
     if let screenFrame = NSScreen.main?.visibleFrame {
-        panel.setFrameOrigin(NSPoint(
-            x: screenFrame.midX - transparentCanvasSize.width / 2,
-            y: screenFrame.maxY - transparentCanvasSize.height - screenFrame.height * 0.14 + spaceAboveDialogInCanvas
-        ))
+        panel.setFrameOrigin(
+            NSPoint(
+                x: screenFrame.midX - transparentCanvasSize.width / 2,
+                y: screenFrame.maxY - transparentCanvasSize.height - screenFrame.height * 0.14 + spaceAboveDialogInCanvas
+            ))
     }
     visiblePanel = panel
     hidePanelFromScreenCapture(hiddenFromScreenCapture)

@@ -8,9 +8,9 @@ func runApplication(presenting panel: PanelNeeded, vault: Vault) -> Never {
     installEditMenuSoPasteShortcutWorks()
     let callerChain = CallerChain.observed()
     switch panel {
-    case .store(let request):
+    case .store(let request, let replacesExistingValue):
         presentPanel(
-            StorePanel(vault: vault, request: request, replacesExistingValue: vault.contains(request.name), callerChain: callerChain),
+            StorePanel(vault: vault, request: request, replacesExistingValue: replacesExistingValue, callerChain: callerChain),
             hiddenFromScreenCapture: false
         )
     case .reveal(let name):
@@ -26,13 +26,16 @@ func runApplication(presenting panel: PanelNeeded, vault: Vault) -> Never {
     exit(0)
 }
 
+var noCoreDumps = rlimit(rlim_cur: 0, rlim_max: 0)
+setrlimit(RLIMIT_CORE, &noCoreDumps)
+
 let vault = Vault()
 let parsedCommand = Command(arguments: Array(CommandLine.arguments.dropFirst()))
-let step = parsedCommand.map { nextStep(for: $0, in: vault) } ?? .exit(code: 2, standardError: OutputLine.usageLines)
+let step = parsedCommand.map { nextStepOrStorageError(for: $0, in: vault) } ?? .exit(code: 2, standardError: OutputLine.usageLines)
 
 switch step {
 case .exit(let code, let standardOutput, let standardError):
-    standardOutput.forEach { print($0) }
+    for line in standardOutput { print(line) }
     standardError.forEach(writeToStandardError)
     exit(code)
 case .exec(let run):
