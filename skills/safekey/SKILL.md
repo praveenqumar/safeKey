@@ -7,7 +7,7 @@ description: Collect a secret from the user through the safeKey Touch ID panel, 
 
 safeKey opens a panel on the user's screen. The user types or pastes the secret there and confirms with Touch ID. You receive one status line, never the value.
 
-**The rule that every step serves:** the value travels only user → panel → Secure Enclave storage → the process that needs it. In chat, files, commits and `.env` files, refer to a secret by its name: `<service> / <account>`.
+**The rule that every step serves:** the value travels only user → panel → safeKey’s private Keychain → the process that needs it. In chat, files, commits and `.env` files, refer to a secret by its name: `<service> / <account>`.
 
 ## Store a secret
 
@@ -53,9 +53,10 @@ safeKey run -- sentry-cli releases list
 | `cancelled` | 1 | The user refused. Stop and ask |
 | `no item for service=… account=…` | 1 | Store that item first |
 | `cannot read env file: …` | 2 | Wrong path |
-| `env file error: …` | 2 | A `safekey://` value is malformed, or the file also sets `PATH`, `DYLD_*`, `LD_*`, `*_OPTIONS`, `BASH_ENV` or `ENV`. Correct the file |
+| `env file error: …` | 2 | A `safekey://` value is malformed, a variable is set twice, or the file sets a variable that can redirect the command (`PATH`, `HOME`, `DYLD_*`, `GIT_CONFIG*`, `npm_config_*`, `*_OPTIONS`, `*_OPTS`, pagers, askpass helpers and similar). Correct the file |
+| `environment error: …` | 2 | `PATH` has an empty or relative entry. Start safeKey with absolute folders in `PATH` |
 | `command error: …` | 2 | The command is too long for the panel to show in full. Put it in a script file |
-| `removed from the inherited environment: …` (stderr) | – | safeKey dropped variables such as `NODE_OPTIONS` that can redirect the command. The command still ran |
+| `removed N inherited variables. Kept: …` (stderr) | – | With references, the command gets only `PATH`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `LANG`, `LC_*`, `TZ`, `SSH_AUTH_SOCK`, and `HOME` from the user record. Put every other variable that the command needs, for example `AWS_PROFILE` or `NVM_DIR`, in the env file |
 | `cannot run …: the executable changed while the panel was open` | 126 | Run it again |
 
 Keep the values out of your output: do not run `env`, `printenv` or `echo $VAR` through `safeKey run`.
@@ -74,12 +75,13 @@ Both are for the user. Run them only when the user asks.
 
 ## How it is protected, and where it stops
 
-Each item is a file encrypted with a key that the Secure Enclave releases only after Touch ID. Store, show, list and delete each need one touch from the user. A forged, changed or renamed item file is rejected.
+Each secret is an item in the private Keychain area of the signed safeKey app, with a rule that needs a current fingerprint. Store, show, list, run and delete each need one touch from the user. Other programs, the `security` tool included, cannot read, change, delete or list the items.
 
 State these limits when the user asks how safe it is:
 
-- A program that runs as the user can delete the item files, and can put back an older copy of one.
 - `safeKey has` needs no touch. A program can test a name that it guesses.
-- A program can show its own Touch ID prompt for the same chip key. One touch on such a prompt gives it every item.
 - After `safeKey run`, the value is in the environment of the command and of its children. Other programs of the user can read it there while they run.
+- The user approves the command line and the names in the env file, not the content of a script that the command reads. `safeKey run -- sh deploy.sh` shows the name `deploy.sh` only.
+- `PATH` comes from the caller. The panel shows the resolved path of the command, but a program that the command starts later is found through that `PATH`.
+- Copy in `safeKey show` puts the value on the clipboard for 20 seconds.
 - A new or removed fingerprint on the Mac makes every item unreadable.

@@ -7,8 +7,8 @@ enum OutputLine {
     static let noKeysStored = "no keys stored"
     static let commandNotFound = "command not found"
     static let executableChangedAfterApproval = "the executable changed while the panel was open"
-    static func removedInheritedVariables(_ variables: [String]) -> String {
-        "removed from the inherited environment: \(variables.joined(separator: ", "))"
+    static func removedInheritedVariables(count: Int) -> String {
+        "removed \(count) inherited variables. Kept: \(RunRequest.variablesKeptFromTheCaller.sorted().joined(separator: ", ")), LC_*, and HOME from the user record"
     }
     static let usageLines = [
         "usage: safeKey <service> <account> [--prefix <expected start>] [--allow-spaces]",
@@ -28,6 +28,8 @@ enum OutputLine {
             return "env file error: a file with safekey:// references must not set \(variables.joined(separator: ", "))"
         case .variablesSetTwice(let variables):
             return "env file error: a file with safekey:// references must set each variable once: \(variables.joined(separator: ", "))"
+        case .searchPathHasARelativeEntry:
+            return "environment error: PATH has an empty or relative entry. Use absolute folders only"
         case .commandTooLongToShowInFull(let characters, let limit):
             return "command error: the command has \(characters) characters and the panel shows \(limit). Put it in a script file"
         }
@@ -42,7 +44,6 @@ enum OutputLine {
     }
     static func noItem(_ name: SecretName) -> String { "no item for \(named(name))" }
     static func listed(_ name: SecretName) -> String { "\(name.service) \(name.account)" }
-    static func unreadableItemFile(_ fileName: String) -> String { "unreadable item file: \(fileName)" }
     static func storageError(_ error: Any) -> String { "storage error: \(error)" }
     static func touchIDError(code: Int, description: String) -> String { "touch id: \(code) \(description)" }
     static func cannotReadEnvFile(_ path: String) -> String { "cannot read env file: \(path)" }

@@ -7,6 +7,7 @@ public enum RunRequestProblem: Equatable {
     case malformedReferences(variables: [String])
     case variablesThatCanRedirectTheCommand([String])
     case variablesSetTwice([String])
+    case searchPathHasARelativeEntry
     case commandTooLongToShowInFull(characters: Int, limit: Int)
 }
 
@@ -15,7 +16,10 @@ public struct RunRequest {
     public let command: [String]
 
     public static let mostCharactersOfCommandThePanelShows = 400
-    static let inheritedVariableKeptThoughItRedirects = "PATH"
+    public static let variablesKeptFromTheCaller: Set<String> = [
+        "PATH", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "LANG", "TZ", "SSH_AUTH_SOCK",
+    ]
+    static let prefixKeptFromTheCaller = "LC_"
 
     public init(envFileText: String, command: [String]) {
         entries = EnvFile.entries(in: envFileText)
@@ -31,17 +35,16 @@ public struct RunRequest {
         return references.map(\.secret).filter { seen.insert($0).inserted }
     }
 
-    public static func argumentForDisplay(_ argument: String) -> String {
-        let needsNoQuotes = !argument.isEmpty
-            && argument.range(of: "^[A-Za-z0-9_@%+=:,./-]+$", options: .regularExpression) != nil
-        return needsNoQuotes ? argument : argument.debugDescription
+    public static func textForDisplay(_ text: String) -> String {
+        let needsNoQuotes = text.range(of: "^[A-Za-z0-9_@%+=:,./-]+$", options: .regularExpression) != nil
+        return needsNoQuotes ? text : "\"" + text.unicodeScalars.map { $0.escaped(asASCII: true) }.joined() + "\""
     }
 
     public func commandForDisplay(executablePath: String) -> String {
-        ([executablePath] + command.dropFirst()).map(RunRequest.argumentForDisplay).joined(separator: " ")
+        ([executablePath] + command.dropFirst()).map(RunRequest.textForDisplay).joined(separator: " ")
     }
 
-    public var problem: RunRequestProblem? {
+    public func problem(executablePath: String, searchPath: String) -> RunRequestProblem? {
         let malformed = entries.filter { $0.looksLikeAReference && $0.referencedSecret == nil }.map(\.variable)
         if !malformed.isEmpty { return .malformedReferences(variables: malformed) }
         guard !references.isEmpty else { return nil }
@@ -50,23 +53,30 @@ public struct RunRequest {
         var seen = Set<String>()
         let setTwice = entries.map(\.variable).filter { !seen.insert($0).inserted }
         if !setTwice.isEmpty { return .variablesSetTwice(setTwice) }
-        let shownCharacters = commandForDisplay(executablePath: command[0]).count
+        let everySearchPathEntryIsAbsolute = searchPath.split(separator: ":", omittingEmptySubsequences: false).allSatisfy { $0.hasPrefix("/") }
+        if !everySearchPathEntryIsAbsolute { return .searchPathHasARelativeEntry }
+        let shownCharacters = commandForDisplay(executablePath: executablePath).count
         if shownCharacters > RunRequest.mostCharactersOfCommandThePanelShows {
             return .commandTooLongToShowInFull(characters: shownCharacters, limit: RunRequest.mostCharactersOfCommandThePanelShows)
         }
         return nil
     }
 
-    public func inheritedVariablesRemoved(from inherited: [String: String]) -> [String] {
-        guard !references.isEmpty else { return [] }
-        return inherited.keys.filter {
-            EnvironmentEntry.canRedirectTheCommand(variable: $0) && $0 != RunRequest.inheritedVariableKeptThoughItRedirects
-        }.sorted()
+    static func isKeptFromTheCaller(_ variable: String) -> Bool {
+        variablesKeptFromTheCaller.contains(variable) || variable.hasPrefix(prefixKeptFromTheCaller)
     }
 
-    public func environment(inherited: [String: String], resolvedWith secrets: [SecretName: String]) -> [String: String] {
+    public func inheritedVariablesRemoved(from inherited: [String: String]) -> [String] {
+        guard !references.isEmpty else { return [] }
+        return inherited.keys.filter { !RunRequest.isKeptFromTheCaller($0) }.sorted()
+    }
+
+    public func environment(inherited: [String: String], homeFolder: String, resolvedWith secrets: [SecretName: String]) -> [String: String] {
         var environment = inherited
-        inheritedVariablesRemoved(from: inherited).forEach { environment[$0] = nil }
+        if !references.isEmpty {
+            environment = inherited.filter { RunRequest.isKeptFromTheCaller($0.key) }
+            environment["HOME"] = homeFolder
+        }
         for entry in entries {
             environment[entry.variable] = entry.referencedSecret.flatMap { secrets[$0] } ?? entry.value
         }

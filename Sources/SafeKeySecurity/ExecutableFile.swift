@@ -1,13 +1,13 @@
 import Foundation
 
-struct ExecutableFile: Equatable {
-    let path: String
+public struct ExecutableFile: Equatable {
+    public let path: String
     let device: dev_t
     let inode: ino_t
     let changedAtSeconds: Int
     let changedAtNanoseconds: Int
 
-    init?(atResolvedPath path: String) {
+    public init?(atResolvedPath path: String) {
         var status = stat()
         guard stat(path, &status) == 0, status.st_mode & S_IFMT == S_IFREG, access(path, X_OK) == 0 else { return nil }
         self.path = path
@@ -17,7 +17,7 @@ struct ExecutableFile: Equatable {
         changedAtNanoseconds = status.st_ctimespec.tv_nsec
     }
 
-    init?(forCommand name: String, searchPath: String) {
+    public init?(forCommand name: String, searchPath: String) {
         let candidates = name.contains("/") ? [name] : searchPath.split(separator: ":").map { "\($0)/\(name)" }
         let found = candidates.lazy
             .map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
@@ -27,5 +27,5 @@ struct ExecutableFile: Equatable {
         self = found
     }
 
-    var isUnchangedOnDisk: Bool { ExecutableFile(atResolvedPath: path) == self }
+    public var isUnchangedOnDisk: Bool { ExecutableFile(atResolvedPath: path) == self }
 }

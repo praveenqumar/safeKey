@@ -8,13 +8,15 @@ No server. No sync. No account.
 
 ## Install
 
-Requires macOS 14 or later, a Mac with Touch ID, and Xcode command line tools.
+Requires macOS 14 or later, a Mac with Touch ID, Xcode, and membership of an Apple developer team. The private Keychain area needs a signed app, so an unsigned build cannot store anything.
 
 ```bash
-make install
+make install TEAM_ID=<your team id> BUNDLE_ID=<your bundle id>
 ```
 
-This builds the release binary, signs it with the hardened runtime, and copies it to `~/.local/bin/safeKey`. Use `sudo make install PREFIX=/usr/local/bin` for a place that only root can change.
+This builds `safeKey.app`, signs it with your Apple Development certificate and the hardened runtime, copies it to `~/Applications`, and links `~/.local/bin/safeKey` to it. The Mac must be a registered device of the team, with a macOS development provisioning profile from Xcode.
+
+A notarized download that needs none of this is planned.
 
 ## Use
 
@@ -48,18 +50,17 @@ The panel shows the full command, the env file, and which variable receives whic
 
 ## How it stores a secret
 
-- A Secure Enclave key that needs a current fingerprint is kept in `~/Library/Application Support/safeKey/chip-key.bin`.
-- The master key comes from that chip key, after Touch ID.
-- Each item is one AES-GCM file. The name and the value are both inside the encrypted part, and the file name is a hash.
-- A forged, changed or renamed item file is rejected.
+- Each secret is one item in the data protection Keychain, in the access group of the signed app.
+- Each item has an access rule that needs a current fingerprint.
+- macOS gives the items only to a program with the app's signature and entitlement. Another program cannot read, change, delete or list them, and the `security` tool does not see them.
 
 ## Limits
 
-- A program that runs as you can show its own Touch ID prompt for the same chip key. One touch on such a prompt gives it every item. Read the prompt before you touch.
-- A program that runs as you can delete the item files, or put back an older copy of one. There is no backup yet.
+- A program that runs as you can replace `~/Applications/safeKey.app` with a different program. It cannot reach the stored items, but it can show you a false panel. Install to a folder that only root can change to prevent this.
 - `safeKey has` needs no Touch ID, so a program can test a name that it guesses.
 - After `safeKey run`, the value is in the environment of the command and its children.
-- A new or removed fingerprint on the Mac makes every item unreadable.
+- A new or removed fingerprint on the Mac makes every item unreadable. There is no backup yet.
+- Copy in `safeKey show` puts the value on the clipboard for 20 seconds, where other programs can read it.
 
 ## For agents
 
@@ -68,12 +69,13 @@ The panel shows the full command, the env file, and which variable receives whic
 ## Develop
 
 ```bash
-swift test
+make test
 ```
 
 ```
 Sources/SafeKeyDomain     names, commands, env file rules. No crypto, files or UI
-Sources/SafeKeySecurity   vault, Secure Enclave key, sealed items
+Sources/SafeKeySecurity   the Keychain vault
+Signing/                  Info.plist, entitlements, certificate lookup
 Sources/safeKey           the app: panels, Touch ID, window, design, strings
 Tests/                    unit tests for each module, and integration tests that run the binary
 ```

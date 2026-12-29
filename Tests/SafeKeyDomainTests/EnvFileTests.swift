@@ -14,36 +14,54 @@ import Testing
     #expect(request.referencedSecrets == [sentryProd, SecretName(service: "aws", account: "team/prod")!])
 }
 
-@Test func environmentReplacesReferencesAndDropsInheritedRedirectingVariables() {
+func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", searchPath: String = "/usr/bin:/bin") -> RunRequestProblem? {
+    request.problem(executablePath: executablePath, searchPath: searchPath)
+}
+
+@Test func withReferencesOnlyAnAllowlistOfInheritedVariablesReachesTheCommand() {
     let request = RunRequest(envFileText: "A=safekey://sentry/prod\nB=plain", command: ["true"])
-    let inherited = ["HOME": "/h", "PATH": "/bin", "NODE_OPTIONS": "--require x", "DYLD_INSERT_LIBRARIES": "x", "PYTHONSTARTUP": "x", "B": "old"]
-    #expect(request.inheritedVariablesRemoved(from: inherited) == ["DYLD_INSERT_LIBRARIES", "NODE_OPTIONS", "PYTHONSTARTUP"])
-    #expect(request.environment(inherited: inherited, resolvedWith: [sentryProd: "real"]) == ["HOME": "/h", "PATH": "/bin", "A": "real", "B": "plain"])
+    let inherited = [
+        "HOME": "/attacker", "PATH": "/bin", "LC_ALL": "C", "NODE_OPTIONS": "x", "npm_config_node_options": "x",
+        "GIT_CONFIG_COUNT": "1", "AWS_PROFILE": "p", "B": "old",
+    ]
+    #expect(request.inheritedVariablesRemoved(from: inherited) == ["AWS_PROFILE", "B", "GIT_CONFIG_COUNT", "HOME", "NODE_OPTIONS", "npm_config_node_options"])
+    #expect(request.environment(inherited: inherited, homeFolder: "/Users/real", resolvedWith: [sentryProd: "real"])
+        == ["HOME": "/Users/real", "PATH": "/bin", "LC_ALL": "C", "A": "real", "B": "plain"])
 }
 
-@Test func environmentWithoutReferencesKeepsEveryInheritedVariable() {
+@Test func withoutReferencesEveryInheritedVariableIsKept() {
     let request = RunRequest(envFileText: "PORT=1", command: ["true"])
-    let inherited = ["NODE_OPTIONS": "--require x"]
+    let inherited = ["NODE_OPTIONS": "--require x", "HOME": "/h"]
     #expect(request.inheritedVariablesRemoved(from: inherited).isEmpty)
-    #expect(request.environment(inherited: inherited, resolvedWith: [:]) == ["NODE_OPTIONS": "--require x", "PORT": "1"])
+    #expect(request.environment(inherited: inherited, homeFolder: "/Users/real", resolvedWith: [:])
+        == ["NODE_OPTIONS": "--require x", "HOME": "/h", "PORT": "1"])
 }
 
-@Test func commandDisplayKeepsArgumentBoundariesAndControlCharactersVisible() {
-    #expect(RunRequest.argumentForDisplay("npm") == "npm")
-    #expect(RunRequest.argumentForDisplay("a b") == "\"a b\"")
-    #expect(RunRequest.argumentForDisplay("") == "\"\"")
-    #expect(RunRequest.argumentForDisplay("x\n\ny") == "\"x\\n\\ny\"")
+@Test func commandDisplayKeepsArgumentBoundariesAndEveryNonPrintableCharacterVisible() {
+    #expect(RunRequest.textForDisplay("npm") == "npm")
+    #expect(RunRequest.textForDisplay("a b") == "\"a b\"")
+    #expect(RunRequest.textForDisplay("") == "\"\"")
+    #expect(RunRequest.textForDisplay("x\n\ny") == "\"x\\n\\ny\"")
+    for scalar in ["\u{2028}", "\u{2029}", "\u{85}", "\u{202E}", "\u{200B}", "\u{3000}"] {
+        let shown = RunRequest.textForDisplay("a\(scalar)b")
+        #expect(shown.unicodeScalars.allSatisfy { $0.isASCII && $0.value >= 0x20 && $0.value < 0x7F })
+        #expect(shown.contains("\\u{"))
+    }
     let twoArguments = RunRequest(envFileText: "", command: ["sh", "-c", "a", "b"]).commandForDisplay(executablePath: "/bin/sh")
     let oneArgument = RunRequest(envFileText: "", command: ["sh", "-c", "a b"]).commandForDisplay(executablePath: "/bin/sh")
     #expect(twoArguments != oneArgument)
 }
 
-@Test func referencesNeedEachVariableOnceAndACommandThatFitsThePanel() {
-    #expect(RunRequest(envFileText: "A=safekey://sentry/prod\nA=other", command: ["true"]).problem == .variablesSetTwice(["A"]))
-    let longArgument = String(repeating: "x", count: 500)
-    #expect(RunRequest(envFileText: "A=safekey://sentry/prod", command: ["sh", "-c", longArgument]).problem
-        == .commandTooLongToShowInFull(characters: 506, limit: 400))
-    #expect(RunRequest(envFileText: "PORT=1", command: ["sh", "-c", longArgument]).problem == nil)
+@Test func referencesNeedEachVariableOnceAnAbsoluteSearchPathAndACommandThatFitsThePanel() {
+    #expect(problem(in: RunRequest(envFileText: "A=safekey://sentry/prod\nA=other", command: ["true"])) == .variablesSetTwice(["A"]))
+    let withReference = RunRequest(envFileText: "A=safekey://sentry/prod", command: ["sh", "-c", String(repeating: "x", count: 500)])
+    #expect(problem(in: withReference, executablePath: "/bin/sh") == .commandTooLongToShowInFull(characters: 511, limit: 400))
+    let separators = RunRequest(envFileText: "A=safekey://sentry/prod", command: ["sh", "-c", String(repeating: "\u{2028}", count: 390)])
+    #expect(problem(in: separators, executablePath: "/bin/sh") != nil)
+    for searchPath in ["/bin:.", "/bin::/usr/bin", "bin", ""] {
+        #expect(problem(in: RunRequest(envFileText: "A=safekey://sentry/prod", command: ["true"]), searchPath: searchPath) == .searchPathHasARelativeEntry)
+    }
+    #expect(problem(in: RunRequest(envFileText: "PORT=1", command: ["sh", "-c", String(repeating: "x", count: 500)]), searchPath: ".") == nil)
 }
 
 @Test func envFileEdgeCases() {
@@ -54,17 +72,19 @@ import Testing
 
 @Test func malformedReferenceIsAProblemAndNotAPlainValue() {
     let request = RunRequest(envFileText: "GOOD=safekey://sentry/prod\nBAD=safekey://bad name/x\nWORSE=safekey://nopart", command: ["true"])
-    #expect(request.problem == .malformedReferences(variables: ["BAD", "WORSE"]))
+    #expect(problem(in: request) == .malformedReferences(variables: ["BAD", "WORSE"]))
 }
 
 @Test func referencesMustNotComeWithVariablesThatRedirectTheCommand() {
-    for variable in ["PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONSTARTUP", "RUBYOPT", "GIT_SSH_COMMAND", "SSL_CERT_FILE"] {
+    for variable in ["PATH", "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONSTARTUP", "RUBYOPT", "GIT_SSH_COMMAND", "SSL_CERT_FILE",
+        "npm_config_node_options", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "AWS_CONFIG_FILE", "PAGER", "LESSOPEN", "GIT_ASKPASS", "JAVA_OPTS", "MAVEN_OPTS",
+    ] {
         let request = RunRequest(envFileText: "\(variable)=x\nKEY=safekey://sentry/prod", command: ["true"])
         #expect(EnvironmentEntry.canRedirectTheCommand(variable: variable))
-        #expect(request.problem == .variablesThatCanRedirectTheCommand([variable]))
+        #expect(problem(in: request) == .variablesThatCanRedirectTheCommand([variable]))
     }
-    #expect(RunRequest(envFileText: "PATH=/opt/bin\nPORT=1", command: ["true"]).problem == nil)
-    #expect(RunRequest(envFileText: "PATHS=x\nKEY=safekey://sentry/prod", command: ["true"]).problem == nil)
+    #expect(problem(in: RunRequest(envFileText: "PATH=/opt/bin\nPORT=1", command: ["true"])) == nil)
+    #expect(problem(in: RunRequest(envFileText: "PATHS=x\nKEY=safekey://sentry/prod", command: ["true"])) == nil)
 }
 
 @Test func referencesKeepTheVariableThatReceivesEachSecret() {

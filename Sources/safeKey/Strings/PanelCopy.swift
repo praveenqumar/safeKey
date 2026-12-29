@@ -15,7 +15,7 @@ enum PanelCopy {
         static let placeholder = "Paste or type a key"
         static let showKey = "Show key"
         static let hideKey = "Hide key"
-        static let hintNew = "Locked to this Mac’s Secure Enclave."
+        static let hintNew = "Locked in safeKey’s private Keychain."
         static let hintReplace = "This will replace the existing key."
         static let save = "Save"
         static let confirm = "Confirm to save your key."
@@ -34,6 +34,7 @@ enum PanelCopy {
 
     enum Reveal {
         static let title = "Your key"
+        static let hiddenValue = "••••••••••••"
         static let copy = "Copy"
         static let done = "Done"
         static let confirm = "Confirm to reveal your key."
@@ -62,7 +63,10 @@ enum PanelCopy {
         static func envFile(_ path: String, variableCount: Int) -> String {
             "\(variableCount) variable\(variableCount == 1 ? "" : "s") from \(path)"
         }
-        static func reference(_ reference: SecretReference) -> String { "\(reference.variable) ← \(displayName(reference.secret))" }
+        static func entry(_ entry: EnvironmentEntry) -> String {
+            guard let secret = entry.referencedSecret else { return "\(entry.variable) = \(RunRequest.textForDisplay(entry.value))" }
+            return "\(entry.variable) ← \(displayName(secret))"
+        }
         static func touchIDReason(command: String) -> String { "give keys to \(command)" }
     }
 

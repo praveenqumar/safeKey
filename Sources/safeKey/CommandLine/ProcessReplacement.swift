@@ -1,6 +1,10 @@
 import Foundation
 import SafeKeyDomain
 
+func homeFolderFromTheUserRecord() -> String {
+    getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+}
+
 func writeToStandardError(_ message: String) {
     FileHandle.standardError.write(Data((message + "\n").utf8))
 }
@@ -12,8 +16,8 @@ func replaceThisProcess(with run: RunAwaitingApproval, secrets: [SecretName: Str
     }
     let inherited = ProcessInfo.processInfo.environment
     let removed = run.request.inheritedVariablesRemoved(from: inherited)
-    if !removed.isEmpty { writeToStandardError(OutputLine.removedInheritedVariables(removed)) }
-    let environment = run.request.environment(inherited: inherited, resolvedWith: secrets)
+    if !removed.isEmpty { writeToStandardError(OutputLine.removedInheritedVariables(count: removed.count)) }
+    let environment = run.request.environment(inherited: inherited, homeFolder: homeFolderFromTheUserRecord(), resolvedWith: secrets)
     var argumentsForExec = run.request.command.map { strdup($0) }
     argumentsForExec.append(nil)
     var environmentForExec = environment.map { strdup("\($0.key)=\($0.value)") }

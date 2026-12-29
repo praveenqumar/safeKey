@@ -17,13 +17,13 @@ struct RunPanel: View {
             }
             HintLine(
                 symbolName: SymbolName.document,
-                text: PanelCopy.Run.envFile(run.envFilePath, variableCount: run.request.references.count)
+                text: PanelCopy.Run.envFile(run.envFilePath, variableCount: run.request.entries.count)
             )
             .padding(.bottom, 8)
             detailBox(tallest: tallestReferenceBox) {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(run.request.references, id: \.variable) { reference in
-                        Text(PanelCopy.Run.reference(reference)).fixedSize(horizontal: false, vertical: true)
+                    ForEach(run.request.entries, id: \.variable) { entry in
+                        Text(PanelCopy.Run.entry(entry)).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

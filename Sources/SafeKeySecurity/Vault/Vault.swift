@@ -1,122 +1,110 @@
-import CryptoKit
 import Foundation
 import LocalAuthentication
 import SafeKeyDomain
-
-public struct VaultListing {
-    public let names: [SecretName]
-    public let unreadableFileNames: [String]
-}
+import Security
 
 public struct Vault {
-    let folder: URL
-    let itemFileExtension = "sealed"
+    public init() {}
 
-    public static let folderInApplicationSupport = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/safeKey")
-
-    public init(folder: URL = Vault.folderInApplicationSupport) {
-        self.folder = folder
-    }
-
-    var chipKeyFile: URL { folder.appendingPathComponent("chip-key.bin") }
-    var itemsFolder: URL { folder.appendingPathComponent("items") }
-
-    func itemFile(for name: SecretName) -> URL {
-        let digestOfName = SHA256.hash(data: Data("\(name.service)\n\(name.account)".utf8)).map { String(format: "%02x", $0) }.joined()
-        return itemsFolder.appendingPathComponent(digestOfName).appendingPathExtension(itemFileExtension)
-    }
-
-    func itemFiles() throws -> [URL] {
-        guard FileManager.default.fileExists(atPath: itemsFolder.path) else { return [] }
-        guard let files = try? FileManager.default.contentsOfDirectory(at: itemsFolder, includingPropertiesForKeys: nil) else {
-            throw VaultError.fileUnreadable(itemsFolder.lastPathComponent)
+    func query(for name: SecretName?) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecUseDataProtectionKeychain as String: true,
+        ]
+        if let name {
+            query[kSecAttrService as String] = name.service
+            query[kSecAttrAccount as String] = name.account
         }
-        return files.filter { $0.pathExtension == itemFileExtension }
+        return query
     }
 
-    public func isEmpty() throws -> Bool { try itemFiles().isEmpty }
-
-    public func contains(_ name: SecretName) -> Bool {
-        FileManager.default.fileExists(atPath: itemFile(for: name).path)
-    }
-
-    func writeForOwnerOnly(_ bytes: Data, to file: URL) throws {
-        try FileManager.default.createDirectory(at: itemsFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try bytes.write(to: file, options: [.atomic])
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-    }
-
-    func chipKey(creatingItIfTheVaultIsNew mayCreate: Bool) throws -> SecureEnclaveKey {
-        if FileManager.default.fileExists(atPath: chipKeyFile.path) {
-            guard let blob = try? Data(contentsOf: chipKeyFile) else { throw VaultError.fileUnreadable(chipKeyFile.lastPathComponent) }
-            return SecureEnclaveKey(blob: blob)
+    func anItemMatches(_ query: [String: Any]) throws -> Bool {
+        let contextThatMayNotAsk = LAContext()
+        contextThatMayNotAsk.interactionNotAllowed = true
+        var lookup = query
+        lookup[kSecUseAuthenticationContext as String] = contextThatMayNotAsk
+        lookup[kSecMatchLimit as String] = kSecMatchLimitOne
+        let status = SecItemCopyMatching(lookup as CFDictionary, nil)
+        switch status {
+        case errSecSuccess, errSecInteractionNotAllowed: return true
+        case errSecItemNotFound: return false
+        default: throw VaultError(status: status)
         }
-        guard mayCreate, try isEmpty() else { throw VaultError.chipKeyMissing }
-        let newKey = try SecureEnclaveKey.createNeedingFingerprint()
-        try writeForOwnerOnly(newKey.blob, to: chipKeyFile)
-        return newKey
     }
 
-    func masterKey(unlockedBy authenticatedContext: LAContext, creatingChipKeyIfTheVaultIsNew mayCreate: Bool = false) throws -> SymmetricKey {
-        try chipKey(creatingItIfTheVaultIsNew: mayCreate).masterKey(unlockedBy: authenticatedContext)
+    public func contains(_ name: SecretName) throws -> Bool {
+        try anItemMatches(query(for: name))
     }
 
-    func opens(_ file: URL, with key: SymmetricKey) -> Bool {
-        guard let sealedBytes = try? Data(contentsOf: file) else { return false }
-        return (try? SealedItem(opening: sealedBytes, with: key)) != nil
+    public func isEmpty() throws -> Bool {
+        try !anItemMatches(query(for: nil))
     }
 
-    func store(_ secret: String, as name: SecretName, with key: SymmetricKey) throws {
-        let existingFiles = try itemFiles()
-        guard existingFiles.isEmpty || existingFiles.contains(where: { opens($0, with: key) }) else {
-            throw VaultError.keyOpensNoExistingItem
+    func accessOnlyWithACurrentFingerprint() throws -> SecAccessControl {
+        var creationError: Unmanaged<CFError>?
+        guard let access = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, &creationError
+        ) else {
+            creationError?.release()
+            throw VaultError.keychain(errSecParam)
         }
-        try writeForOwnerOnly(SealedItem(name: name, secret: secret).sealed(with: key), to: itemFile(for: name))
+        return access
     }
 
-    func read(_ names: [SecretName], with key: SymmetricKey) throws -> [SecretName: String] {
+    public func store(_ secret: String, as name: SecretName, unlockedBy authenticatedContext: LAContext) throws {
+        let secretBytes = Data(secret.utf8)
+        let status: OSStatus
+        if try contains(name) {
+            var existing = query(for: name)
+            existing[kSecUseAuthenticationContext as String] = authenticatedContext
+            status = SecItemUpdate(existing as CFDictionary, [kSecValueData as String: secretBytes] as CFDictionary)
+        } else {
+            var new = query(for: name)
+            new[kSecValueData as String] = secretBytes
+            new[kSecAttrAccessControl as String] = try accessOnlyWithACurrentFingerprint()
+            status = SecItemAdd(new as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw VaultError(status: status) }
+        guard try read(name, unlockedBy: authenticatedContext) == secret else { throw VaultError.valueDidNotReadBack }
+    }
+
+    public func read(_ name: SecretName, unlockedBy authenticatedContext: LAContext) throws -> String {
+        var lookup = query(for: name)
+        lookup[kSecReturnData as String] = true
+        lookup[kSecUseAuthenticationContext as String] = authenticatedContext
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &found)
+        guard status == errSecSuccess, let secretBytes = found as? Data else { throw VaultError(status: status) }
+        return String(decoding: secretBytes, as: UTF8.self)
+    }
+
+    public func read(_ names: [SecretName], unlockedBy authenticatedContext: LAContext) throws -> [SecretName: String] {
         var secrets: [SecretName: String] = [:]
         for name in Set(names) {
-            let file = itemFile(for: name)
-            guard FileManager.default.fileExists(atPath: file.path) else { throw VaultError.noSuchItem }
-            guard let sealedBytes = try? Data(contentsOf: file) else { throw VaultError.fileUnreadable(file.lastPathComponent) }
-            secrets[name] = try SealedItem(opening: sealedBytes, expecting: name, with: key).secret
+            secrets[name] = try read(name, unlockedBy: authenticatedContext)
         }
         return secrets
     }
 
-    func listing(with key: SymmetricKey) throws -> VaultListing {
-        var names: [SecretName] = []
-        var unreadableFileNames: [String] = []
-        for file in try itemFiles() {
-            if let sealedBytes = try? Data(contentsOf: file), let item = try? SealedItem(opening: sealedBytes, with: key) {
-                names.append(item.name)
-            } else {
-                unreadableFileNames.append(file.lastPathComponent)
-            }
-        }
-        return VaultListing(names: names.sorted(), unreadableFileNames: unreadableFileNames.sorted())
-    }
-
-    public func store(_ secret: String, as name: SecretName, unlockedBy authenticatedContext: LAContext) throws {
-        try store(secret, as: name, with: masterKey(unlockedBy: authenticatedContext, creatingChipKeyIfTheVaultIsNew: true))
-    }
-
-    public func read(_ names: [SecretName], unlockedBy authenticatedContext: LAContext) throws -> [SecretName: String] {
-        try read(names, with: masterKey(unlockedBy: authenticatedContext))
-    }
-
-    public func read(_ name: SecretName, unlockedBy authenticatedContext: LAContext) throws -> String {
-        guard let secret = try read([name], unlockedBy: authenticatedContext)[name] else { throw VaultError.noSuchItem }
-        return secret
-    }
-
     public func delete(_ name: SecretName) throws {
-        try FileManager.default.removeItem(at: itemFile(for: name))
+        let status = SecItemDelete(query(for: name) as CFDictionary)
+        guard status == errSecSuccess else { throw VaultError(status: status) }
     }
 
-    public func listing(unlockedBy authenticatedContext: LAContext) throws -> VaultListing {
-        try listing(with: masterKey(unlockedBy: authenticatedContext))
+    public func names(unlockedBy authenticatedContext: LAContext) throws -> [SecretName] {
+        var lookup = query(for: nil)
+        lookup[kSecReturnAttributes as String] = true
+        lookup[kSecMatchLimit as String] = kSecMatchLimitAll
+        lookup[kSecUseAuthenticationContext as String] = authenticatedContext
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &found)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let items = found as? [[String: Any]] else { throw VaultError(status: status) }
+        return items.compactMap { item in
+            guard let service = item[kSecAttrService as String] as? String,
+                  let account = item[kSecAttrAccount as String] as? String
+            else { return nil }
+            return SecretName(service: service, account: account)
+        }.sorted()
     }
 }

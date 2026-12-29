@@ -12,6 +12,7 @@ struct RevealPanel: View {
     let name: SecretName
     let callerChain: String
     @State private var revealedKey: String?
+    @State private var revealIsOver = false
     @State private var hidesAt = Date.distantFuture
 
     var body: some View {
@@ -30,7 +31,7 @@ struct RevealPanel: View {
                     .background(Palette.fieldBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.fieldBorder))
                     .accessibilityHidden(true)
-                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    TimelineView(.periodic(from: hidesAt.addingTimeInterval(-secondsBeforeRevealHides), by: 1)) { timeline in
                         HintLine(
                             symbolName: SymbolName.timer,
                             text: PanelCopy.Reveal.hidesIn(seconds: Int(max(hidesAt.timeIntervalSince(timeline.date), 0).rounded(.up)))
@@ -70,8 +71,9 @@ struct RevealPanel: View {
     }
 
     func finishReveal() {
-        guard revealedKey != nil else { return }
-        revealedKey = nil
+        guard revealedKey != nil, !revealIsOver else { return }
+        revealIsOver = true
+        revealedKey = PanelCopy.Reveal.hiddenValue
         print(OutputLine.revealed(name))
         closeDialogThenExit(0)
     }
