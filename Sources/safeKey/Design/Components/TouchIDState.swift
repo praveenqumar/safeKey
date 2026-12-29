@@ -14,6 +14,7 @@ struct TouchIDState: View {
                     .shadow(color: Palette.alertGlow, radius: 5)
                 if let fingerprintContext = fingerprintPrompt.contextWaitingForFinger {
                     EmbeddedFingerprintSensor(fingerprintContext: fingerprintContext)
+                        .id(ObjectIdentifier(fingerprintContext))
                         .frame(width: 68, height: 68)
                         .opacity(0.02)
                 }

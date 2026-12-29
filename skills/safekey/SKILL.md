@@ -56,7 +56,7 @@ safeKey run -- sentry-cli releases list
 | `env file error: …` | 2 | A `safekey://` value is malformed, a variable is set twice, or the file sets a variable that can redirect the command (`PATH`, `HOME`, `DYLD_*`, `GIT_CONFIG*`, `npm_config_*`, `*_OPTIONS`, `*_OPTS`, pagers, askpass helpers and similar). Correct the file |
 | `environment error: …` | 2 | `PATH` has an empty or relative entry. Start safeKey with absolute folders in `PATH` |
 | `command error: …` | 2 | The command is too long for the panel to show in full. Put it in a script file |
-| `removed N inherited variables. Kept: …` (stderr) | – | With references, the command gets only `PATH`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `LANG`, `LC_*`, `TZ`, `SSH_AUTH_SOCK`, and `HOME` from the user record. Put every other variable that the command needs, for example `AWS_PROFILE` or `NVM_DIR`, in the env file |
+| `removed N inherited variables. Kept: …` (stderr) | – | With references, the command gets only `PATH`, `TERM`, `TMPDIR`, `LANG`, `LC_*`, `TZ`, `SSH_AUTH_SOCK` from the caller, and `HOME`, `USER`, `LOGNAME`, `SHELL` from the user record. Put every other variable that the command needs, for example `AWS_PROFILE` or `NVM_DIR`, in the env file |
 | `cannot run …: the executable changed while the panel was open` | 126 | Run it again |
 
 Keep the values out of your output: do not run `env`, `printenv` or `echo $VAR` through `safeKey run`.
@@ -79,6 +79,7 @@ Each secret is an item in the private Keychain area of the signed safeKey app, w
 
 State these limits when the user asks how safe it is:
 
+- The protection from other programs holds on a Mac that does not hold the signing key of the safeKey team. On a developer Mac of that team, a program can sign itself as safeKey, delete items with no touch, and read them after one touch on its own prompt.
 - `safeKey has` needs no touch. A program can test a name that it guesses.
 - After `safeKey run`, the value is in the environment of the command and of its children. Other programs of the user can read it there while they run.
 - The user approves the command line and the names in the env file, not the content of a script that the command reads. `safeKey run -- sh deploy.sh` shows the name `deploy.sh` only.

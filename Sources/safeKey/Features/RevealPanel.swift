@@ -79,7 +79,7 @@ struct RevealPanel: View {
     }
 
     func copyThenClearClipboardLater() {
-        guard let revealedKey else { return }
+        guard let revealedKey, !revealIsOver else { return }
         let clipboard = NSPasteboard.general
         clipboard.prepareForNewContents(with: .currentHostOnly)
         clipboard.setString(revealedKey, forType: .string)

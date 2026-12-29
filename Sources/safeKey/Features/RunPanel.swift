@@ -6,7 +6,7 @@ struct RunPanel: View {
     let vault: Vault
     let run: RunAwaitingApproval
     let callerChain: String
-    let tallestReferenceBox: CGFloat = 96
+    let tallestPlainEntriesBox: CGFloat = 64
 
     var body: some View {
         DialogCard {
@@ -20,12 +20,22 @@ struct RunPanel: View {
                 text: PanelCopy.Run.envFile(run.envFilePath, variableCount: run.request.entries.count)
             )
             .padding(.bottom, 8)
-            detailBox(tallest: tallestReferenceBox) {
+            detailBox(tallest: .infinity) {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(run.request.entries, id: \.variable) { entry in
-                        Text(PanelCopy.Run.entry(entry)).fixedSize(horizontal: false, vertical: true)
+                    ForEach(run.request.references, id: \.variable) { reference in
+                        Text(PanelCopy.Run.reference(reference)).fixedSize(horizontal: false, vertical: true)
                     }
                 }
+            }
+            if !run.request.plainEntries.isEmpty {
+                detailBox(tallest: tallestPlainEntriesBox) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(run.request.plainEntries, id: \.variable) { entry in
+                            Text(PanelCopy.Run.plainEntry(entry)).lineLimit(1).foregroundStyle(Palette.textHint)
+                        }
+                    }
+                }
+                .padding(.top, 8)
             }
             TouchIDState(subtitle: PanelCopy.Run.confirm, cancel: cancelDialog)
         }

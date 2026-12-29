@@ -8,6 +8,7 @@ public enum RunRequestProblem: Equatable {
     case variablesThatCanRedirectTheCommand([String])
     case variablesSetTwice([String])
     case searchPathHasARelativeEntry
+    case tooManyReferencesToShow(count: Int, limit: Int)
     case commandTooLongToShowInFull(characters: Int, limit: Int)
 }
 
@@ -16,9 +17,10 @@ public struct RunRequest {
     public let command: [String]
 
     public static let mostCharactersOfCommandThePanelShows = 400
-    public static let variablesKeptFromTheCaller: Set<String> = [
-        "PATH", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "LANG", "TZ", "SSH_AUTH_SOCK",
-    ]
+    public static let mostReferencesThePanelShows = 8
+    public static let mostCharactersOfAPlainValueThePanelShows = 40
+    public static let variablesKeptFromTheCaller: Set<String> = ["PATH", "TERM", "TMPDIR", "LANG", "TZ", "SSH_AUTH_SOCK"]
+    public static let variablesTakenFromTheUserRecord = ["HOME", "USER", "LOGNAME", "SHELL"]
     static let prefixKeptFromTheCaller = "LC_"
 
     public init(envFileText: String, command: [String]) {
@@ -53,6 +55,9 @@ public struct RunRequest {
         var seen = Set<String>()
         let setTwice = entries.map(\.variable).filter { !seen.insert($0).inserted }
         if !setTwice.isEmpty { return .variablesSetTwice(setTwice) }
+        if references.count > RunRequest.mostReferencesThePanelShows {
+            return .tooManyReferencesToShow(count: references.count, limit: RunRequest.mostReferencesThePanelShows)
+        }
         let everySearchPathEntryIsAbsolute = searchPath.split(separator: ":", omittingEmptySubsequences: false).allSatisfy { $0.hasPrefix("/") }
         if !everySearchPathEntryIsAbsolute { return .searchPathHasARelativeEntry }
         let shownCharacters = commandForDisplay(executablePath: executablePath).count
@@ -71,11 +76,15 @@ public struct RunRequest {
         return inherited.keys.filter { !RunRequest.isKeptFromTheCaller($0) }.sorted()
     }
 
-    public func environment(inherited: [String: String], homeFolder: String, resolvedWith secrets: [SecretName: String]) -> [String: String] {
+    public var plainEntries: [EnvironmentEntry] { entries.filter { $0.referencedSecret == nil } }
+
+    public func environment(
+        inherited: [String: String], fromUserRecord userRecord: [String: String], resolvedWith secrets: [SecretName: String]
+    ) -> [String: String] {
         var environment = inherited
         if !references.isEmpty {
             environment = inherited.filter { RunRequest.isKeptFromTheCaller($0.key) }
-            environment["HOME"] = homeFolder
+            environment.merge(userRecord) { _, fromUserRecord in fromUserRecord }
         }
         for entry in entries {
             environment[entry.variable] = entry.referencedSecret.flatMap { secrets[$0] } ?? entry.value

@@ -22,18 +22,18 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
     let request = RunRequest(envFileText: "A=safekey://sentry/prod\nB=plain", command: ["true"])
     let inherited = [
         "HOME": "/attacker", "PATH": "/bin", "LC_ALL": "C", "NODE_OPTIONS": "x", "npm_config_node_options": "x",
-        "GIT_CONFIG_COUNT": "1", "AWS_PROFILE": "p", "B": "old",
+        "GIT_CONFIG_COUNT": "1", "AWS_PROFILE": "p", "B": "old", "SHELL": "/attacker/sh",
     ]
-    #expect(request.inheritedVariablesRemoved(from: inherited) == ["AWS_PROFILE", "B", "GIT_CONFIG_COUNT", "HOME", "NODE_OPTIONS", "npm_config_node_options"])
-    #expect(request.environment(inherited: inherited, homeFolder: "/Users/real", resolvedWith: [sentryProd: "real"])
-        == ["HOME": "/Users/real", "PATH": "/bin", "LC_ALL": "C", "A": "real", "B": "plain"])
+    #expect(request.inheritedVariablesRemoved(from: inherited) == ["AWS_PROFILE", "B", "GIT_CONFIG_COUNT", "HOME", "NODE_OPTIONS", "SHELL", "npm_config_node_options"])
+    #expect(request.environment(inherited: inherited, fromUserRecord: ["HOME": "/Users/real", "SHELL": "/bin/zsh"], resolvedWith: [sentryProd: "real"])
+        == ["HOME": "/Users/real", "SHELL": "/bin/zsh", "PATH": "/bin", "LC_ALL": "C", "A": "real", "B": "plain"])
 }
 
 @Test func withoutReferencesEveryInheritedVariableIsKept() {
     let request = RunRequest(envFileText: "PORT=1", command: ["true"])
     let inherited = ["NODE_OPTIONS": "--require x", "HOME": "/h"]
     #expect(request.inheritedVariablesRemoved(from: inherited).isEmpty)
-    #expect(request.environment(inherited: inherited, homeFolder: "/Users/real", resolvedWith: [:])
+    #expect(request.environment(inherited: inherited, fromUserRecord: ["HOME": "/Users/real"], resolvedWith: [:])
         == ["NODE_OPTIONS": "--require x", "HOME": "/h", "PORT": "1"])
 }
 
@@ -90,4 +90,11 @@ func problem(in request: RunRequest, executablePath: String = "/usr/bin/true", s
 @Test func referencesKeepTheVariableThatReceivesEachSecret() {
     let request = RunRequest(envFileText: "A=safekey://sentry/prod\nB=safekey://sentry/prod", command: ["true"])
     #expect(request.references.map(\.variable) == ["A", "B"])
+}
+
+@Test func moreReferencesThanThePanelShowsAreRefused() {
+    let nineReferences = (1...9).map { "K\($0)=safekey://sentry/prod" }.joined(separator: "\n")
+    #expect(problem(in: RunRequest(envFileText: nineReferences, command: ["true"])) == .tooManyReferencesToShow(count: 9, limit: 8))
+    let request = RunRequest(envFileText: "PORT=1\nK=safekey://sentry/prod\nHOST=h", command: ["true"])
+    #expect(request.plainEntries.map(\.variable) == ["PORT", "HOST"])
 }

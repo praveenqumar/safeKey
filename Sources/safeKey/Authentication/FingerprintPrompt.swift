@@ -64,7 +64,7 @@ struct EmbeddedFingerprintSensor: NSViewRepresentable {
 
 let secondsForTheSensorViewToAttachToItsContext = 0.4
 
-func confirmWithFingerprint(reason: String, whenDone: @escaping (LAContext?) -> Void) {
+func confirmWithFingerprint(reason: String, retriesAfterASystemCancel: Int = 1, whenDone: @escaping (LAContext?) -> Void) {
     let fingerprintContext = LAContext()
     FingerprintPrompt.shared.requestToStartWhenTheSensorIsOnScreen = {
         DispatchQueue.main.asyncAfter(deadline: .now() + secondsForTheSensorViewToAttachToItsContext) {
@@ -72,6 +72,11 @@ func confirmWithFingerprint(reason: String, whenDone: @escaping (LAContext?) -> 
                 DispatchQueue.main.async {
                     let aNewerPromptReplacedThisOne = FingerprintPrompt.shared.contextWaitingForFinger !== fingerprintContext
                     guard !aNewerPromptReplacedThisOne else { return }
+                    let systemCancelled = (evaluationError as? LAError)?.code == .systemCancel
+                    if systemCancelled, retriesAfterASystemCancel > 0 {
+                        confirmWithFingerprint(reason: reason, retriesAfterASystemCancel: retriesAfterASystemCancel - 1, whenDone: whenDone)
+                        return
+                    }
                     if let evaluationError {
                         writeToStandardError(OutputLine.touchIDError(
                             code: (evaluationError as NSError).code, description: evaluationError.localizedDescription

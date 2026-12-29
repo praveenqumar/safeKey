@@ -8,7 +8,9 @@ enum OutputLine {
     static let commandNotFound = "command not found"
     static let executableChangedAfterApproval = "the executable changed while the panel was open"
     static func removedInheritedVariables(count: Int) -> String {
-        "removed \(count) inherited variables. Kept: \(RunRequest.variablesKeptFromTheCaller.sorted().joined(separator: ", ")), LC_*, and HOME from the user record"
+        let kept = RunRequest.variablesKeptFromTheCaller.sorted().joined(separator: ", ")
+        let fromUserRecord = RunRequest.variablesTakenFromTheUserRecord.joined(separator: ", ")
+        return "removed \(count) inherited variables. Kept: \(kept), LC_*. From the user record: \(fromUserRecord)"
     }
     static let usageLines = [
         "usage: safeKey <service> <account> [--prefix <expected start>] [--allow-spaces]",
@@ -28,6 +30,8 @@ enum OutputLine {
             return "env file error: a file with safekey:// references must not set \(variables.joined(separator: ", "))"
         case .variablesSetTwice(let variables):
             return "env file error: a file with safekey:// references must set each variable once: \(variables.joined(separator: ", "))"
+        case .tooManyReferencesToShow(let count, let limit):
+            return "env file error: the file has \(count) safekey:// references and the panel shows \(limit). Split the file"
         case .searchPathHasARelativeEntry:
             return "environment error: PATH has an empty or relative entry. Use absolute folders only"
         case .commandTooLongToShowInFull(let characters, let limit):

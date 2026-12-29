@@ -63,9 +63,11 @@ enum PanelCopy {
         static func envFile(_ path: String, variableCount: Int) -> String {
             "\(variableCount) variable\(variableCount == 1 ? "" : "s") from \(path)"
         }
-        static func entry(_ entry: EnvironmentEntry) -> String {
-            guard let secret = entry.referencedSecret else { return "\(entry.variable) = \(RunRequest.textForDisplay(entry.value))" }
-            return "\(entry.variable) ← \(displayName(secret))"
+        static func reference(_ reference: SecretReference) -> String { "\(reference.variable) ← \(displayName(reference.secret))" }
+        static func plainEntry(_ entry: EnvironmentEntry) -> String {
+            let limit = RunRequest.mostCharactersOfAPlainValueThePanelShows
+            let shownValue = entry.value.count > limit ? String(entry.value.prefix(limit)) + "…" : entry.value
+            return "\(entry.variable) = \(RunRequest.textForDisplay(shownValue))"
         }
         static func touchIDReason(command: String) -> String { "give keys to \(command)" }
     }

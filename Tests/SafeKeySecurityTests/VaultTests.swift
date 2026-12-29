@@ -3,10 +3,10 @@ import SafeKeyDomain
 import Security
 import Testing
 
-@Test func aProcessWithoutTheEntitlementSeesNoItemsAndCannotDelete() throws {
+@Test func aProcessWithoutTheEntitlementGetsANamedErrorAndNotAnEmptyVault() {
     let name = SecretName(service: "sentry", account: "prod")!
-    #expect(try !Vault().contains(name))
-    #expect(try Vault().isEmpty())
+    #expect(throws: VaultError.notEntitled) { try Vault().contains(name) }
+    #expect(throws: VaultError.notEntitled) { try Vault().isEmpty() }
     #expect(throws: VaultError.notEntitled) { try Vault().delete(name) }
 }
 

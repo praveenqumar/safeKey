@@ -1,19 +1,21 @@
-TEAM_ID ?= W695QNAL52
-BUNDLE_ID ?= in.smartjoules.safekey
-SIGN_IDENTITY ?= $(shell Signing/identity-for-team.sh $(TEAM_ID))
+-include Signing/local.mk
+
 PROFILES_FOLDER ?= $(HOME)/Library/Developer/Xcode/UserData/Provisioning Profiles
-PROFILE ?= $(shell grep -la "<string>OSX</string>" "$(PROFILES_FOLDER)"/* 2>/dev/null | head -1)
+SIGN_IDENTITY ?= $(shell Signing/identity-for-team.sh $(TEAM_ID))
+PROFILE ?= $(shell Signing/profile-for-app.sh "$(TEAM_ID)" "$(BUNDLE_ID)" "$(PROFILES_FOLDER)")
 APP_FOLDER ?= $(HOME)/Applications
 BIN_FOLDER ?= $(HOME)/.local/bin
 
 APP = build/safeKey.app
 FILL_IDS = sed -e 's/TEAM_ID/$(TEAM_ID)/g' -e 's/BUNDLE_ID/$(BUNDLE_ID)/g'
 
-.PHONY: app test install clean
+.PHONY: app test verify install clean
 
 app:
-	@test -n "$(PROFILE)" || { echo "no macOS provisioning profile in $(PROFILES_FOLDER)"; exit 1; }
+	@test -n "$(TEAM_ID)" -a -n "$(BUNDLE_ID)" || { echo "set TEAM_ID and BUNDLE_ID, on the command line or in Signing/local.mk"; exit 1; }
+	@test -n "$(PROFILE)" || { echo "no valid macOS provisioning profile for $(TEAM_ID).$(BUNDLE_ID) in $(PROFILES_FOLDER)"; exit 1; }
 	@test -n "$(SIGN_IDENTITY)" || { echo "no Apple Development certificate for team $(TEAM_ID)"; exit 1; }
+	@echo "profile: $(PROFILE)"
 	swift build -c release
 	rm -rf $(APP) && mkdir -p $(APP)/Contents/MacOS
 	cp .build/release/safeKey $(APP)/Contents/MacOS/safeKey
@@ -24,6 +26,9 @@ app:
 
 test: app
 	swift test
+
+verify: app
+	Signing/verify.sh $(APP)/Contents/MacOS/safeKey
 
 install: app
 	mkdir -p "$(APP_FOLDER)" "$(BIN_FOLDER)"

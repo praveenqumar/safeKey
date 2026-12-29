@@ -6,10 +6,18 @@ import Security
 public struct Vault {
     public init() {}
 
-    func query(for name: SecretName?) -> [String: Any] {
+    static func accessGroupOfThisProgram() -> String? {
+        guard let thisProgram = SecTaskCreateFromSelf(nil) else { return nil }
+        let groups = SecTaskCopyValueForEntitlement(thisProgram, "keychain-access-groups" as CFString, nil) as? [String]
+        return groups?.first
+    }
+
+    func query(for name: SecretName?) throws -> [String: Any] {
+        guard let accessGroup = Vault.accessGroupOfThisProgram() else { throw VaultError.notEntitled }
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecUseDataProtectionKeychain as String: true,
+            kSecAttrAccessGroup as String: accessGroup,
         ]
         if let name {
             query[kSecAttrService as String] = name.service
@@ -45,8 +53,8 @@ public struct Vault {
         guard let access = SecAccessControlCreateWithFlags(
             nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, &creationError
         ) else {
-            creationError?.release()
-            throw VaultError.keychain(errSecParam)
+            let reason = creationError.map { OSStatus(CFErrorGetCode($0.takeRetainedValue())) } ?? errSecParam
+            throw VaultError.keychain(reason)
         }
         return access
     }
@@ -55,11 +63,11 @@ public struct Vault {
         let secretBytes = Data(secret.utf8)
         let status: OSStatus
         if try contains(name) {
-            var existing = query(for: name)
+            var existing = try query(for: name)
             existing[kSecUseAuthenticationContext as String] = authenticatedContext
             status = SecItemUpdate(existing as CFDictionary, [kSecValueData as String: secretBytes] as CFDictionary)
         } else {
-            var new = query(for: name)
+            var new = try query(for: name)
             new[kSecValueData as String] = secretBytes
             new[kSecAttrAccessControl as String] = try accessOnlyWithACurrentFingerprint()
             status = SecItemAdd(new as CFDictionary, nil)
@@ -69,7 +77,7 @@ public struct Vault {
     }
 
     public func read(_ name: SecretName, unlockedBy authenticatedContext: LAContext) throws -> String {
-        var lookup = query(for: name)
+        var lookup = try query(for: name)
         lookup[kSecReturnData as String] = true
         lookup[kSecUseAuthenticationContext as String] = authenticatedContext
         var found: CFTypeRef?
@@ -87,12 +95,12 @@ public struct Vault {
     }
 
     public func delete(_ name: SecretName) throws {
-        let status = SecItemDelete(query(for: name) as CFDictionary)
+        let status = SecItemDelete(try query(for: name) as CFDictionary)
         guard status == errSecSuccess else { throw VaultError(status: status) }
     }
 
     public func names(unlockedBy authenticatedContext: LAContext) throws -> [SecretName] {
-        var lookup = query(for: nil)
+        var lookup = try query(for: nil)
         lookup[kSecReturnAttributes as String] = true
         lookup[kSecMatchLimit as String] = kSecMatchLimitAll
         lookup[kSecUseAuthenticationContext as String] = authenticatedContext

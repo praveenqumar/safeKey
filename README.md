@@ -12,6 +12,7 @@ Requires macOS 14 or later, a Mac with Touch ID, Xcode, and membership of an App
 
 ```bash
 make install TEAM_ID=<your team id> BUNDLE_ID=<your bundle id>
+make verify     # one store, show, list, run and delete with a dummy item. Needs your finger
 ```
 
 This builds `safeKey.app`, signs it with your Apple Development certificate and the hardened runtime, copies it to `~/Applications`, and links `~/.local/bin/safeKey` to it. The Mac must be a registered device of the team, with a macOS development provisioning profile from Xcode.
@@ -53,9 +54,11 @@ The panel shows the full command, the env file, and which variable receives whic
 - Each secret is one item in the data protection Keychain, in the access group of the signed app.
 - Each item has an access rule that needs a current fingerprint.
 - macOS gives the items only to a program with the app's signature and entitlement. Another program cannot read, change, delete or list them, and the `security` tool does not see them.
+- This holds on a Mac that does not hold the signing key of the team. See Limits.
 
 ## Limits
 
+- On a Mac that holds the team's signing key and profile, a program of the same user can sign itself as safeKey. It can then delete items with no fingerprint, and read or list them after one touch on its own prompt. A developer Mac is such a Mac. A Mac that only installs a released build is not.
 - A program that runs as you can replace `~/Applications/safeKey.app` with a different program. It cannot reach the stored items, but it can show you a false panel. Install to a folder that only root can change to prevent this.
 - `safeKey has` needs no Touch ID, so a program can test a name that it guesses.
 - After `safeKey run`, the value is in the environment of the command and its children.
