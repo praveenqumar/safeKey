@@ -19,15 +19,25 @@ This builds `safeKey.app`, signs it with your Apple Development certificate and 
 
 A notarized download that needs none of this is planned.
 
-### Tab completion for zsh
+### Release build
 
-Link `completions/_safeKey` into a folder of your `fpath`, then start a new shell.
+`make release` signs the app with a Developer ID Application certificate, sends it to the Apple notary service, staples the ticket, and writes `build/safeKey.zip`. It needs three things from your developer team:
 
-```bash
-ln -s "$PWD/completions/_safeKey" ~/.oh-my-zsh/custom/completions/_safeKey
-```
+- A Developer ID Application certificate in your Keychain.
+- A Developer ID provisioning profile for your App ID. Set its path as `RELEASE_PROFILE`.
+- Notary credentials stored with `xcrun notarytool store-credentials safeKey-notary`.
 
-Stored names are not completed, because a list of them needs Touch ID.
+### Tab completion
+
+`make install` also installs tab completion for your login shell, which it reads from `$SHELL`.
+
+| Shell | Installed to |
+|---|---|
+| zsh | The first folder of your `fpath` that you can write to. If none exists, `~/.zsh/completions`, and the command prints the line to add to `~/.zshrc` |
+| bash | `~/.local/share/bash-completion/completions/safeKey`. Needs the `bash-completion` package |
+| fish | `~/.config/fish/completions/safeKey.fish` |
+
+Start a new shell after the install. Stored names are not completed, because a list of them needs Touch ID.
 
 ## Use
 
