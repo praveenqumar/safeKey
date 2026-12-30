@@ -5,6 +5,7 @@ public enum Command: Equatable {
     case has(SecretName)
     case list
     case run(envFilePath: String, command: [String])
+    case skill(SkillCommand)
 
     public init?(arguments: [String]) {
         let afterSubcommand = Array(arguments.dropFirst())
@@ -26,6 +27,9 @@ public enum Command: Equatable {
         case "run":
             guard let run = Command.parseRun(afterSubcommand) else { return nil }
             self = run
+        case "skill":
+            guard let skill = SkillCommand(arguments: afterSubcommand) else { return nil }
+            self = .skill(skill)
         default:
             guard let request = StoreRequest(arguments: arguments) else { return nil }
             self = .store(request)

@@ -89,6 +89,14 @@ The panel shows the full command, the env file, and which variable receives whic
 
 `skills/safekey/SKILL.md` is an agent skill that explains when and how to call safeKey.
 
+```
+safeKey skill install
+safeKey skill install --claude --codex
+safeKey skill show
+```
+
+`skill install` copies the skill to each agent that has a folder in your home folder: Claude Code (`~/.claude`), Codex (`~/.codex`), pi (`~/.pi`) and Gemini CLI (`~/.gemini`). With an option, it installs for the named agents only. Run it again after an upgrade.
+
 ## Develop
 
 ```bash

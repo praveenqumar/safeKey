@@ -17,8 +17,9 @@ app:
 	@test -n "$(SIGN_IDENTITY)" || { echo "no Apple Development certificate for team $(TEAM_ID)"; exit 1; }
 	@echo "profile: $(PROFILE)"
 	swift build -c release
-	rm -rf $(APP) && mkdir -p $(APP)/Contents/MacOS
+	rm -rf $(APP) && mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp .build/release/safeKey $(APP)/Contents/MacOS/safeKey
+	cp skills/safekey/SKILL.md $(APP)/Contents/Resources/SKILL.md
 	$(FILL_IDS) Signing/Info.plist > $(APP)/Contents/Info.plist
 	cp "$(PROFILE)" $(APP)/Contents/embedded.provisionprofile
 	$(FILL_IDS) Signing/safeKey.entitlements > build/safeKey.entitlements
@@ -44,6 +45,7 @@ install: app
 RELEASE_IDENTITY ?= $(shell security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*($(TEAM_ID))\)".*/\1/p' | head -1)
 NOTARY_KEYCHAIN_PROFILE ?= safeKey-notary
 RELEASE_ZIP = build/safeKey.zip
+RELEASE_FOLDER = build/release
 
 release: SIGN_IDENTITY = $(RELEASE_IDENTITY)
 release: PROFILE = $(RELEASE_PROFILE)
@@ -52,7 +54,10 @@ release: app
 	ditto -c -k --keepParent $(APP) $(RELEASE_ZIP)
 	xcrun notarytool submit $(RELEASE_ZIP) --keychain-profile "$(NOTARY_KEYCHAIN_PROFILE)" --wait
 	xcrun stapler staple $(APP)
-	rm $(RELEASE_ZIP) && ditto -c -k --keepParent $(APP) $(RELEASE_ZIP)
+	rm -rf $(RELEASE_FOLDER) $(RELEASE_ZIP) && mkdir -p $(RELEASE_FOLDER)/completions
+	ditto $(APP) $(RELEASE_FOLDER)/safeKey.app
+	cp completions/_safeKey completions/safeKey.bash completions/safeKey.fish $(RELEASE_FOLDER)/completions/
+	ditto -c -k $(RELEASE_FOLDER) $(RELEASE_ZIP)
 	spctl --assess --type execute --verbose $(APP)
 	@echo "release: $(RELEASE_ZIP)"
 

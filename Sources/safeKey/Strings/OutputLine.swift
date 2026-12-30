@@ -12,6 +12,10 @@ enum OutputLine {
         let fromUserRecord = RunRequest.variablesTakenFromTheUserRecord.joined(separator: ", ")
         return "removed \(count) inherited variables. Kept: \(kept), LC_*. From the user record: \(fromUserRecord)"
     }
+    static let skillFileMissing = "skill error: this build has no skill file"
+    static let noAgentFound = "no agent found in the home folder. Name one: " + Agent.allCases.map(\.option).joined(separator: " ")
+    static func skillInstalled(for agent: Agent, at path: String) -> String { "installed \(agent.rawValue) \(path)" }
+    static func skillNotInstalled(for agent: Agent, reason: String) -> String { "cannot install for \(agent.rawValue): \(reason)" }
     static let usageLines = [
         "usage: safeKey <service> <account> [--prefix <expected start>] [--allow-spaces]",
         "       safeKey show <service> <account>",
@@ -19,6 +23,8 @@ enum OutputLine {
         "       safeKey list",
         "       safeKey run [--env-file <path>] -- <command> [arguments]",
         "       safeKey has <service> <account>",
+        "       safeKey skill install [--claude] [--codex] [--pi] [--gemini]",
+        "       safeKey skill show",
         "       names use letters, digits and . _ @ : / - only, at most 64 characters each",
     ]
 

@@ -62,6 +62,8 @@ func nextStep(for command: Command, in vault: Vault) throws -> NextStep {
         return try vault.isEmpty() ? .exit(code: 0, standardError: [OutputLine.noKeysStored]) : .present(.list)
     case .run(let envFilePath, let command):
         return try nextStepForRun(envFilePath: envFilePath, command: command, in: vault)
+    case .skill(let skill):
+        return nextStepForSkill(skill)
     }
 }
 
