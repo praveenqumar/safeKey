@@ -23,3 +23,20 @@ let sentryProd = SecretName(service: "sentry", account: "prod")!
     #expect(StoreRequest(arguments: ["sentry", "prod", "--prefix"]) == nil)
     #expect(StoreRequest(arguments: ["sentry"]) == nil)
 }
+
+@Test func skillCommandReadsTheNamedAgents() {
+    #expect(Command(arguments: ["skill", "show"]) == .skill(.show))
+    #expect(Command(arguments: ["skill", "install"]) == .skill(.installForAgentsFoundOnThisMac))
+    #expect(Command(arguments: ["skill", "install", "--pi", "--claude"]) == .skill(.install(for: [.claude, .pi])))
+    #expect(Command(arguments: ["skill", "install", "--cursor"]) == nil)
+    #expect(Command(arguments: ["skill", "install", "--pi", "--pi"]) == nil)
+    #expect(Command(arguments: ["skill"]) == nil)
+    #expect(Command(arguments: ["skill", "remove"]) == nil)
+}
+
+@Test func eachAgentHasItsOwnSkillFile() {
+    #expect(Agent.claude.skillFilePathInHome == ".claude/skills/safekey/SKILL.md")
+    #expect(Agent.codex.skillFilePathInHome == ".codex/skills/safekey/SKILL.md")
+    #expect(Agent.pi.skillFilePathInHome == ".pi/agent/skills/safekey/SKILL.md")
+    #expect(Agent.gemini.skillFilePathInHome == ".gemini/skills/safekey/SKILL.md")
+}

@@ -8,6 +8,7 @@ _safeKey() {
         'has:print exists or missing, with no Touch ID'
         'list:print the stored names'
         'run:run a command with the keys of an env file'
+        'skill:install or show the agent skill'
     )
     if (( CURRENT == 2 )); then
         _describe -t commands 'safeKey command' commands
@@ -25,6 +26,13 @@ _safeKey() {
                 _files
             else
                 compadd -- --env-file --
+            fi
+            ;;
+        skill)
+            if (( CURRENT == 3 )); then
+                compadd -- install show
+            elif [[ $words[3] == install ]]; then
+                compadd -- --claude --codex --pi --gemini
             fi
             ;;
         show|delete|has)

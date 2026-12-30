@@ -63,3 +63,12 @@ let nameThatIsNeverStored = ["integration-test-\(UUID().uuidString)", "none"]
     let envFile = try BuiltBinary.temporaryEnvFile("A=1\n")
     #expect(try BuiltBinary.run(["run", "--env-file", envFile, "--", "/usr/bin"]).exitCode == 127)
 }
+
+@Test func skillShowPrintsTheSkillAndABadAgentPrintsUsage() throws {
+    let shown = try BuiltBinary.run(["skill", "show"])
+    #expect(shown.exitCode == 0)
+    #expect(shown.standardOutput.hasPrefix("---\nname: safekey"))
+    let badAgent = try BuiltBinary.run(["skill", "install", "--cursor"])
+    #expect(badAgent.exitCode == 2)
+    #expect(badAgent.standardError.hasPrefix("usage: "))
+}

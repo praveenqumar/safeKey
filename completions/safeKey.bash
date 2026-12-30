@@ -1,7 +1,7 @@
 _safeKey() {
     local current=${COMP_WORDS[COMP_CWORD]} previous=${COMP_WORDS[COMP_CWORD-1]}
     if (( COMP_CWORD == 1 )); then
-        COMPREPLY=($(compgen -W "show delete has list run" -- "$current"))
+        COMPREPLY=($(compgen -W "show delete has list run skill" -- "$current"))
         return
     fi
     case ${COMP_WORDS[1]} in
@@ -17,6 +17,13 @@ _safeKey() {
                 COMPREPLY=($(compgen -f -- "$current"))
             else
                 COMPREPLY=($(compgen -W "--env-file --" -- "$current"))
+            fi
+            ;;
+        skill)
+            if (( COMP_CWORD == 2 )); then
+                COMPREPLY=($(compgen -W "install show" -- "$current"))
+            elif [[ ${COMP_WORDS[2]} == install ]]; then
+                COMPREPLY=($(compgen -W "--claude --codex --pi --gemini" -- "$current"))
             fi
             ;;
         show|delete|has|list) ;;
