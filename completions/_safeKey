@@ -1,0 +1,45 @@
+#compdef safeKey
+
+_safeKey() {
+    local -a commands
+    commands=(
+        'show:show a stored key in a panel'
+        'delete:delete a stored key'
+        'has:print exists or missing, with no Touch ID'
+        'list:print the stored names'
+        'run:run a command with the keys of an env file'
+    )
+    if (( CURRENT == 2 )); then
+        _describe -t commands 'safeKey command' commands
+        _message 'or a service name, to store a new key'
+        return
+    fi
+    case $words[2] in
+        run)
+            local separator=${words[(i)--]}
+            if (( separator < CURRENT )); then
+                shift $separator words
+                (( CURRENT -= separator ))
+                _normal
+            elif [[ $words[CURRENT-1] == --env-file ]]; then
+                _files
+            else
+                compadd -- --env-file --
+            fi
+            ;;
+        show|delete|has)
+            _message 'service, then account. Stored names need Touch ID, so they are not completed'
+            ;;
+        list)
+            ;;
+        *)
+            if (( CURRENT >= 4 )); then
+                compadd -- --prefix --allow-spaces
+            else
+                _message 'account'
+            fi
+            ;;
+    esac
+}
+
+_safeKey "$@"
